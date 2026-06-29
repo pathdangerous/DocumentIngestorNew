@@ -3,24 +3,16 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: US Macro Source Discovery & Ingestion Console API
+  description: Economic Document Finder API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-  - name: auth
-  - name: dashboard
-  - name: indicators
-  - name: sources
-  - name: queries
-  - name: ingestion
-  - name: content
-  - name: review
-  - name: exceptions
-  - name: published
-  - name: audit
-  - name: settings
+  - name: config
+  - name: search
+  - name: download
+  - name: history
 
 paths:
   /healthz:
@@ -36,1926 +28,295 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
-  /health:
+  /config:
     get:
-      operationId: getHealth
-      tags: [health]
-      summary: Detailed system health
+      operationId: getConfig
+      tags: [config]
+      summary: Runtime configuration and capability flags
       responses:
         "200":
-          description: System health
+          description: Configuration
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SystemHealth"
+                $ref: "#/components/schemas/AppConfig"
 
-  /auth/login:
+  /search:
     post:
-      operationId: login
-      tags: [auth]
-      summary: Authenticate a user
+      operationId: runSearch
+      tags: [search]
+      summary: Execute a document/news search and record it in history
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/LoginInput"
+              $ref: "#/components/schemas/SearchInput"
       responses:
         "200":
-          description: Logged in
+          description: Search results
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthUser"
-        "401":
-          description: Invalid credentials
+                $ref: "#/components/schemas/SearchResponse"
+        "400":
+          description: Invalid request
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
-  /auth/me:
-    get:
-      operationId: getCurrentUser
-      tags: [auth]
-      summary: Current authenticated user
-      responses:
-        "200":
-          description: Current user
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /auth/logout:
+  /download:
     post:
-      operationId: logout
-      tags: [auth]
-      summary: Log out
+      operationId: downloadDocument
+      tags: [download]
+      summary: Securely fetch a document from a result URL and store it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DownloadInput"
+      responses:
+        "201":
+          description: Download stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadRecord"
+        "400":
+          description: Invalid or disallowed URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /history/searches:
+    get:
+      operationId: listSearchHistory
+      tags: [history]
+      summary: List recorded searches, newest first
+      responses:
+        "200":
+          description: Search history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchHistoryEntry"
+
+  /history/downloads:
+    get:
+      operationId: listDownloadHistory
+      tags: [history]
+      summary: List recorded downloads, newest first
+      responses:
+        "200":
+          description: Download history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DownloadRecord"
+
+  /history:
+    delete:
+      operationId: clearHistory
+      tags: [history]
+      summary: Clear all search and download history
       responses:
         "204":
-          description: Logged out
-
-  /dashboard/summary:
-    get:
-      operationId: getDashboardSummary
-      tags: [dashboard]
-      summary: Dashboard summary cards
-      responses:
-        "200":
-          description: Summary
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DashboardSummary"
-
-  /dashboard/trends:
-    get:
-      operationId: getDashboardTrends
-      tags: [dashboard]
-      summary: Dashboard chart trends
-      responses:
-        "200":
-          description: Trends
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DashboardTrends"
-
-  /dashboard/activity:
-    get:
-      operationId: getDashboardActivity
-      tags: [dashboard]
-      summary: Recent activity feed
-      responses:
-        "200":
-          description: Activity
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/DashboardActivity"
-
-  /indicators:
-    get:
-      operationId: listIndicators
-      tags: [indicators]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Indicators
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IndicatorList"
-    post:
-      operationId: createIndicator
-      tags: [indicators]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/IndicatorInput"
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Indicator"
-
-  /indicators/{id}:
-    get:
-      operationId: getIndicator
-      tags: [indicators]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Indicator
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Indicator"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    patch:
-      operationId: updateIndicator
-      tags: [indicators]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/IndicatorUpdate"
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Indicator"
-
-  /indicators/{id}/activate:
-    post:
-      operationId: activateIndicator
-      tags: [indicators]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Activated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Indicator"
-
-  /indicators/{id}/deactivate:
-    post:
-      operationId: deactivateIndicator
-      tags: [indicators]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Deactivated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Indicator"
-
-  /sources:
-    get:
-      operationId: listSources
-      tags: [sources]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: sourceType, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Sources
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/SourceList"
-    post:
-      operationId: createSource
-      tags: [sources]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SourceInput"
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Source"
-
-  /sources/{id}:
-    get:
-      operationId: getSource
-      tags: [sources]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Source
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Source"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    patch:
-      operationId: updateSource
-      tags: [sources]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SourceUpdate"
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Source"
-
-  /sources/{id}/activate:
-    post:
-      operationId: activateSource
-      tags: [sources]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Activated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Source"
-
-  /sources/{id}/deactivate:
-    post:
-      operationId: deactivateSource
-      tags: [sources]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Deactivated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Source"
-
-  /queries:
-    get:
-      operationId: listQueries
-      tags: [queries]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: indicatorId, in: query, schema: { type: string } }
-        - { name: channel, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Queries
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryList"
-    post:
-      operationId: createQuery
-      tags: [queries]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/QueryInput"
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryDefinition"
-
-  /queries/{id}:
-    get:
-      operationId: getQuery
-      tags: [queries]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Query
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryDefinition"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-    patch:
-      operationId: updateQuery
-      tags: [queries]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/QueryUpdate"
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryDefinition"
-
-  /queries/{id}/activate:
-    post:
-      operationId: activateQuery
-      tags: [queries]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Activated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryDefinition"
-
-  /queries/{id}/deactivate:
-    post:
-      operationId: deactivateQuery
-      tags: [queries]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Deactivated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryDefinition"
-
-  /queries/preview:
-    post:
-      operationId: buildQueryPreview
-      tags: [queries]
-      summary: Build the generated query string from builder fields
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/QueryBuilderInput"
-      responses:
-        "200":
-          description: Preview
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryPreview"
-
-  /queries/test:
-    post:
-      operationId: testQuery
-      tags: [queries]
-      summary: Run a query without persisting results
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/QueryTestInput"
-      responses:
-        "200":
-          description: Test results
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/QueryTestResult"
-
-  /ingestion-runs:
-    get:
-      operationId: listIngestionRuns
-      tags: [ingestion]
-      parameters:
-        - { name: status, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Runs
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IngestionRunList"
-    post:
-      operationId: startIngestionRun
-      tags: [ingestion]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/IngestionRunInput"
-      responses:
-        "201":
-          description: Started
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IngestionRun"
-
-  /ingestion-runs/{id}:
-    get:
-      operationId: getIngestionRun
-      tags: [ingestion]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Run
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IngestionRun"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /ingestion-runs/{id}/cancel:
-    post:
-      operationId: cancelIngestionRun
-      tags: [ingestion]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Cancelled
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IngestionRun"
-
-  /ingestion-runs/{id}/retry:
-    post:
-      operationId: retryIngestionRun
-      tags: [ingestion]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "201":
-          description: Retried
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IngestionRun"
-
-  /ingestion-runs/{id}/logs:
-    get:
-      operationId: getIngestionRunLogs
-      tags: [ingestion]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Logs
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RunLogList"
-
-  /content:
-    get:
-      operationId: listContent
-      tags: [content]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: indicatorId, in: query, schema: { type: string } }
-        - { name: sourceId, in: query, schema: { type: string } }
-        - { name: itemType, in: query, schema: { type: string } }
-        - { name: trustStatus, in: query, schema: { type: string } }
-        - { name: reviewStatus, in: query, schema: { type: string } }
-        - { name: extractionStatus, in: query, schema: { type: string } }
-        - { name: fetchChannel, in: query, schema: { type: string } }
-        - { name: runId, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Content
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentList"
-
-  /content/{id}:
-    get:
-      operationId: getContentItem
-      tags: [content]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Content detail
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentDetail"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /content/{id}/download:
-    post:
-      operationId: downloadContentItem
-      tags: [content]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Download result
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentDetail"
-
-  /content/{id}/extract:
-    post:
-      operationId: extractContentItem
-      tags: [content]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Extraction result
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentDetail"
-
-  /content/{id}/mark-irrelevant:
-    post:
-      operationId: markContentIrrelevant
-      tags: [content]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Marked
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentDetail"
-
-  /content/{id}/send-to-review:
-    post:
-      operationId: sendContentToReview
-      tags: [content]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Sent to review
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContentDetail"
-
-  /review:
-    get:
-      operationId: listReviewTasks
-      tags: [review]
-      parameters:
-        - { name: status, in: query, schema: { type: string } }
-        - { name: indicatorId, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Review queue
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReviewTaskList"
-
-  /review/{id}:
-    get:
-      operationId: getReviewTask
-      tags: [review]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Review task detail
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReviewTaskDetail"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /review/{id}/save-draft:
-    post:
-      operationId: saveReviewDraft
-      tags: [review]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReviewDraftInput"
-      responses:
-        "200":
-          description: Saved
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReviewTaskDetail"
-
-  /review/{id}/decision:
-    post:
-      operationId: submitReviewDecision
-      tags: [review]
-      summary: Approve, reject, or request correction
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReviewDecisionInput"
-      responses:
-        "200":
-          description: Decision recorded
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReviewTaskDetail"
-        "400":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /review/{id}/publish:
-    post:
-      operationId: publishReviewTask
-      tags: [review]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReviewPublishInput"
-      responses:
-        "200":
-          description: Published
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PublishedRecord"
-        "400":
-          description: Validation failed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /exceptions:
-    get:
-      operationId: listExceptions
-      tags: [exceptions]
-      parameters:
-        - { name: status, in: query, schema: { type: string } }
-        - { name: category, in: query, schema: { type: string } }
-        - { name: severity, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Exceptions
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ExceptionList"
-
-  /exceptions/{id}:
-    get:
-      operationId: getException
-      tags: [exceptions]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Exception
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ExceptionDetail"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /exceptions/{id}/assign:
-    post:
-      operationId: assignException
-      tags: [exceptions]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/AssignInput"
-      responses:
-        "200":
-          description: Assigned
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ExceptionDetail"
-
-  /exceptions/{id}/comment:
-    post:
-      operationId: commentException
-      tags: [exceptions]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CommentInput"
-      responses:
-        "200":
-          description: Commented
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ExceptionDetail"
-
-  /exceptions/{id}/transition:
-    post:
-      operationId: transitionException
-      tags: [exceptions]
-      summary: Retry, resolve, ignore, or reopen
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ExceptionTransitionInput"
-      responses:
-        "200":
-          description: Transitioned
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ExceptionDetail"
-
-  /published:
-    get:
-      operationId: listPublishedRecords
-      tags: [published]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: indicatorId, in: query, schema: { type: string } }
-        - { name: includeSuperseded, in: query, schema: { type: boolean } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        "200":
-          description: Published records
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PublishedList"
-
-  /published/{id}:
-    get:
-      operationId: getPublishedRecord
-      tags: [published]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Published record
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PublishedRecordDetail"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-  /published/{id}/versions:
-    get:
-      operationId: getPublishedRecordVersions
-      tags: [published]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Versions
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RecordVersionList"
-
-  /audit:
-    get:
-      operationId: listAuditLogs
-      tags: [audit]
-      parameters:
-        - { name: search, in: query, schema: { type: string } }
-        - { name: action, in: query, schema: { type: string } }
-        - { name: entityType, in: query, schema: { type: string } }
-        - { name: userId, in: query, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, default: 50 } }
-      responses:
-        "200":
-          description: Audit logs
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuditList"
-
-  /settings:
-    get:
-      operationId: getSettings
-      tags: [settings]
-      responses:
-        "200":
-          description: Settings
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Settings"
-    patch:
-      operationId: updateSettings
-      tags: [settings]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/SettingsUpdate"
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Settings"
-
-  /settings/integrations:
-    get:
-      operationId: getIntegrationStatus
-      tags: [settings]
-      responses:
-        "200":
-          description: Integration status
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/IntegrationStatusList"
+          description: Cleared
 
 components:
   schemas:
     HealthStatus:
       type: object
-      properties:
-        status: { type: string }
       required: [status]
-
-    SystemHealth:
-      type: object
-      required: [status, database, mode, version]
       properties:
-        status: { type: string }
-        database: { type: string }
-        mode: { type: string }
-        version: { type: string }
-        integrations:
-          type: array
-          items:
-            $ref: "#/components/schemas/IntegrationStatus"
+        status:
+          type: string
+          enum: [ok]
 
-    Error:
+    ErrorResponse:
       type: object
       required: [error]
       properties:
-        error: { type: string }
+        error:
+          type: string
 
-    LoginInput:
+    AppConfig:
       type: object
-      required: [username, password]
+      required: [serpApiConfigured, trustedDomains]
       properties:
-        username: { type: string }
-        password: { type: string }
+        serpApiConfigured:
+          type: boolean
+        trustedDomains:
+          type: array
+          items:
+            type: string
 
-    AuthUser:
-      type: object
-      required: [id, username, fullName, role, email]
-      properties:
-        id: { type: string }
-        username: { type: string }
-        fullName: { type: string }
-        email: { type: string }
-        role: { type: string, enum: [administrator, analyst, reviewer] }
+    SearchMethod:
+      type: string
+      enum: [google_news_rss, serpapi_files, serpapi_news]
 
-    DashboardSummary:
-      type: object
-      required:
-        - activeIndicators
-        - activeSources
-        - articlesLast24h
-        - documentsLast24h
-        - officialReleases
-        - awaitingReview
-        - openExceptions
-        - lastRunStatus
-      properties:
-        activeIndicators: { type: integer }
-        activeSources: { type: integer }
-        articlesLast24h: { type: integer }
-        documentsLast24h: { type: integer }
-        officialReleases: { type: integer }
-        awaitingReview: { type: integer }
-        openExceptions: { type: integer }
-        lastRunStatus: { type: ["string", "null"] }
-        lastRunAt: { type: ["string", "null"], format: date-time }
-        publishedRecords: { type: integer }
+    FileType:
+      type: string
+      enum: [pdf, xlsx, csv, docx]
 
-    NamedCount:
+    SearchInput:
       type: object
-      required: [name, count]
+      required: [indicator, searchTerms, method, maxResults]
       properties:
-        name: { type: string }
-        count: { type: integer }
-
-    DateCount:
-      type: object
-      required: [date, count]
-      properties:
-        date: { type: string }
-        count: { type: integer }
-
-    DashboardTrends:
-      type: object
-      required:
-        - itemsByDay
-        - itemsByIndicator
-        - itemsBySourceType
-        - ingestionSuccessFailure
-        - channelUsage
-        - reviewStatusDistribution
-      properties:
-        itemsByDay:
-          type: array
-          items: { $ref: "#/components/schemas/DateCount" }
-        itemsByIndicator:
-          type: array
-          items: { $ref: "#/components/schemas/NamedCount" }
-        itemsBySourceType:
-          type: array
-          items: { $ref: "#/components/schemas/NamedCount" }
-        ingestionSuccessFailure:
-          type: array
-          items: { $ref: "#/components/schemas/NamedCount" }
-        channelUsage:
-          type: array
-          items: { $ref: "#/components/schemas/NamedCount" }
-        reviewStatusDistribution:
-          type: array
-          items: { $ref: "#/components/schemas/NamedCount" }
-
-    ActivityItem:
-      type: object
-      required: [id, type, title, timestamp]
-      properties:
-        id: { type: string }
-        type: { type: string }
-        title: { type: string }
-        subtitle: { type: ["string", "null"] }
-        status: { type: ["string", "null"] }
-        timestamp: { type: string, format: date-time }
-
-    DashboardActivity:
-      type: object
-      required: [recentRuns, recentContent, recentExceptions, recentReviews]
-      properties:
-        recentRuns:
-          type: array
-          items: { $ref: "#/components/schemas/ActivityItem" }
-        recentContent:
-          type: array
-          items: { $ref: "#/components/schemas/ActivityItem" }
-        recentExceptions:
-          type: array
-          items: { $ref: "#/components/schemas/ActivityItem" }
-        recentReviews:
-          type: array
-          items: { $ref: "#/components/schemas/ActivityItem" }
-
-    Indicator:
-      type: object
-      required:
-        - id
-        - name
-        - code
-        - category
-        - geography
-        - unit
-        - frequency
-        - officialSource
-        - releaseType
-        - defaultRecencyDays
-        - isActive
-        - createdAt
-        - updatedAt
-      properties:
-        id: { type: string }
-        name: { type: string }
-        code: { type: string }
-        category: { type: string }
-        geography: { type: string }
-        description: { type: ["string", "null"] }
-        unit: { type: string }
-        frequency: { type: string }
-        officialSource: { type: string }
-        releaseType: { type: string }
-        defaultRecencyDays: { type: integer }
-        isActive: { type: boolean }
-        isDemo: { type: boolean }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    IndicatorInput:
-      type: object
-      required: [name, code, category, geography, unit, frequency, officialSource, releaseType]
-      properties:
-        name: { type: string, minLength: 1 }
-        code: { type: string, minLength: 1 }
-        category: { type: string }
-        geography: { type: string }
-        description: { type: string }
-        unit: { type: string }
-        frequency: { type: string }
-        officialSource: { type: string }
-        releaseType: { type: string }
-        defaultRecencyDays: { type: integer, default: 14 }
-
-    IndicatorUpdate:
-      type: object
-      properties:
-        name: { type: string, minLength: 1 }
-        code: { type: string, minLength: 1 }
-        category: { type: string }
-        geography: { type: string }
-        description: { type: string }
-        unit: { type: string }
-        frequency: { type: string }
-        officialSource: { type: string }
-        releaseType: { type: string }
-        defaultRecencyDays: { type: integer }
-
-    IndicatorList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Indicator" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    Source:
-      type: object
-      required:
-        - id
-        - name
-        - canonicalDomain
-        - sourceType
-        - trustLevel
-        - country
-        - isActive
-        - apiAvailable
-        - createdAt
-        - updatedAt
-      properties:
-        id: { type: string }
-        name: { type: string }
-        canonicalDomain: { type: string }
-        sourceType: { type: string }
-        trustLevel: { type: string }
-        country: { type: string }
-        isActive: { type: boolean }
-        supportedContentTypes:
-          type: array
-          items: { type: string }
-        aliases:
-          type: array
-          items: { type: string }
-        indicatorCoverage:
-          type: array
-          items: { type: string }
-        apiAvailable: { type: boolean }
-        apiBaseIdentifier: { type: ["string", "null"] }
-        notes: { type: ["string", "null"] }
-        isDemo: { type: boolean }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    SourceInput:
-      type: object
-      required: [name, canonicalDomain, sourceType, trustLevel, country]
-      properties:
-        name: { type: string, minLength: 1 }
-        canonicalDomain: { type: string, minLength: 1 }
-        sourceType: { type: string }
-        trustLevel: { type: string }
-        country: { type: string }
-        supportedContentTypes:
-          type: array
-          items: { type: string }
-        aliases:
-          type: array
-          items: { type: string }
-        indicatorCoverage:
-          type: array
-          items: { type: string }
-        apiAvailable: { type: boolean }
-        apiBaseIdentifier: { type: string }
-        notes: { type: string }
-
-    SourceUpdate:
-      type: object
-      properties:
-        name: { type: string, minLength: 1 }
-        canonicalDomain: { type: string, minLength: 1 }
-        sourceType: { type: string }
-        trustLevel: { type: string }
-        country: { type: string }
-        supportedContentTypes:
-          type: array
-          items: { type: string }
-        aliases:
-          type: array
-          items: { type: string }
-        indicatorCoverage:
-          type: array
-          items: { type: string }
-        apiAvailable: { type: boolean }
-        apiBaseIdentifier: { type: string }
-        notes: { type: string }
-
-    SourceList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/Source" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    QueryDefinition:
-      type: object
-      required:
-        - id
-        - name
-        - queryType
-        - channel
-        - isActive
-        - generatedQuery
-        - createdAt
-        - updatedAt
-      properties:
-        id: { type: string }
-        name: { type: string }
-        indicatorId: { type: ["string", "null"] }
-        indicatorName: { type: ["string", "null"] }
-        queryType: { type: string }
-        channel: { type: string }
+        indicator:
+          type: string
+          minLength: 1
         searchTerms:
-          type: array
-          items: { type: string }
-        exactPhrases:
-          type: array
-          items: { type: string }
-        includedDomains:
-          type: array
-          items: { type: string }
-        excludedDomains:
-          type: array
-          items: { type: string }
-        includedWords:
-          type: array
-          items: { type: string }
-        excludedWords:
-          type: array
-          items: { type: string }
-        titleTerms:
-          type: array
-          items: { type: string }
-        fileType: { type: ["string", "null"] }
-        recencyDays: { type: ["integer", "null"] }
-        startDate: { type: ["string", "null"] }
-        endDate: { type: ["string", "null"] }
-        maxResults: { type: integer }
-        trustedSourcesOnly: { type: boolean }
-        isActive: { type: boolean }
-        isTemplate: { type: boolean }
-        isDemo: { type: boolean }
-        generatedQuery: { type: string }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+          type: string
+          minLength: 1
+        method:
+          $ref: "#/components/schemas/SearchMethod"
+        source:
+          type: ["string", "null"]
+        fileType:
+          oneOf:
+            - $ref: "#/components/schemas/FileType"
+            - type: "null"
+        dateFrom:
+          type: ["string", "null"]
+        dateTo:
+          type: ["string", "null"]
+        maxResults:
+          type: integer
+          minimum: 1
+          maximum: 50
 
-    QueryFields:
+    SearchResultDoc:
       type: object
+      required: [title, source, domain, url, publicationDate, snippet, fileType, trusted, isDocument, method]
       properties:
-        indicatorId: { type: string }
-        queryType: { type: string }
-        channel: { type: string }
-        searchTerms:
-          type: array
-          items: { type: string }
-        exactPhrases:
-          type: array
-          items: { type: string }
-        includedDomains:
-          type: array
-          items: { type: string }
-        excludedDomains:
-          type: array
-          items: { type: string }
-        includedWords:
-          type: array
-          items: { type: string }
-        excludedWords:
-          type: array
-          items: { type: string }
-        titleTerms:
-          type: array
-          items: { type: string }
-        fileType: { type: string }
-        recencyDays: { type: integer }
-        startDate: { type: string }
-        endDate: { type: string }
-        maxResults: { type: integer }
-        trustedSourcesOnly: { type: boolean }
+        title:
+          type: string
+        source:
+          type: string
+        domain:
+          type: string
+        url:
+          type: string
+        publicationDate:
+          type: ["string", "null"]
+        snippet:
+          type: ["string", "null"]
+        fileType:
+          oneOf:
+            - $ref: "#/components/schemas/FileType"
+            - type: "null"
+        trusted:
+          type: boolean
+        isDocument:
+          type: boolean
+        method:
+          $ref: "#/components/schemas/SearchMethod"
 
-    QueryInput:
-      allOf:
-        - $ref: "#/components/schemas/QueryFields"
-        - type: object
-          required: [name, queryType, channel]
-          properties:
-            name: { type: string, minLength: 1 }
-
-    QueryUpdate:
-      allOf:
-        - $ref: "#/components/schemas/QueryFields"
-        - type: object
-          properties:
-            name: { type: string, minLength: 1 }
-            isActive: { type: boolean }
-
-    QueryBuilderInput:
-      $ref: "#/components/schemas/QueryFields"
-
-    QueryPreview:
+    SearchResponse:
       type: object
-      required: [generatedQuery]
+      required: [searchId, generatedQuery, method, results]
       properties:
-        generatedQuery: { type: string }
-
-    QueryTestInput:
-      allOf:
-        - $ref: "#/components/schemas/QueryFields"
-        - type: object
-          properties:
-            name: { type: string }
-
-    QueryList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/QueryDefinition" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    QueryTestRow:
-      type: object
-      required: [title, source, domain, url, resultType]
-      properties:
-        title: { type: string }
-        source: { type: string }
-        domain: { type: string }
-        publicationDate: { type: ["string", "null"] }
-        url: { type: string }
-        snippet: { type: ["string", "null"] }
-        resultType: { type: string }
-        trusted: { type: boolean }
-        resolutionStatus: { type: string }
-        possibleDuplicate: { type: boolean }
-        fetchMethod: { type: string }
-
-    QueryTestResult:
-      type: object
-      required: [generatedQuery, mode, fetchMethod, results]
-      properties:
-        generatedQuery: { type: string }
-        mode: { type: string }
-        fetchMethod: { type: string }
-        resultCount: { type: integer }
-        message: { type: ["string", "null"] }
+        searchId:
+          type: string
+        generatedQuery:
+          type: string
+        method:
+          $ref: "#/components/schemas/SearchMethod"
         results:
           type: array
-          items: { $ref: "#/components/schemas/QueryTestRow" }
+          items:
+            $ref: "#/components/schemas/SearchResultDoc"
 
-    IngestionRunInput:
+    DownloadInput:
       type: object
+      required: [url, title, method]
       properties:
-        scope: { type: string, enum: [all, indicator, query] }
-        indicatorId: { type: string }
-        queryId: { type: string }
-        channels:
-          type: array
-          items: { type: string }
-        enableFallback: { type: boolean }
-        maxResults: { type: integer }
-        startDate: { type: string }
-        endDate: { type: string }
+        url:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+        method:
+          $ref: "#/components/schemas/SearchMethod"
+        fileType:
+          oneOf:
+            - $ref: "#/components/schemas/FileType"
+            - type: "null"
 
-    IngestionRun:
+    DownloadRecord:
       type: object
-      required:
-        - id
-        - status
-        - scope
-        - startedBy
-        - createdAt
+      required: [id, title, filename, source, url, fileType, fileSize, contentType, method, createdAt]
       properties:
-        id: { type: string }
-        status: { type: string }
-        scope: { type: string }
-        startedBy: { type: string }
-        startedAt: { type: ["string", "null"], format: date-time }
-        endedAt: { type: ["string", "null"], format: date-time }
-        durationMs: { type: ["integer", "null"] }
-        queriesExecuted: { type: integer }
-        articlesDiscovered: { type: integer }
-        documentsDiscovered: { type: integer }
-        officialObservations: { type: integer }
-        duplicatesSkipped: { type: integer }
-        itemsDownloaded: { type: integer }
-        itemsExtracted: { type: integer }
-        exceptionsCreated: { type: integer }
-        rssCalls: { type: integer }
-        serpApiCalls: { type: integer }
-        apiCalls: { type: integer }
-        errorSummary: { type: ["string", "null"] }
-        isDemo: { type: boolean }
-        createdAt: { type: string, format: date-time }
+        id:
+          type: string
+        title:
+          type: string
+        filename:
+          type: string
+        source:
+          type: string
+        url:
+          type: string
+        fileType:
+          type: string
+        fileSize:
+          type: integer
+        contentType:
+          type: ["string", "null"]
+        method:
+          $ref: "#/components/schemas/SearchMethod"
+        createdAt:
+          type: string
+          format: date-time
 
-    IngestionRunList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/IngestionRun" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    RunLog:
-      type: object
-      required: [id, level, message, timestamp]
-      properties:
-        id: { type: string }
-        level: { type: string }
-        message: { type: string }
-        detail: { type: ["string", "null"] }
-        timestamp: { type: string, format: date-time }
-
-    RunLogList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/RunLog" }
-
-    ContentItem:
+    SearchHistoryEntry:
       type: object
       required:
-        - id
-        - title
-        - itemType
-        - trustStatus
-        - downloadStatus
-        - extractionStatus
-        - reviewStatus
-        - fetchChannel
-        - discoveryDate
+        [id, indicator, searchTerms, method, source, fileType, dateFrom, dateTo, maxResults, generatedQuery, resultCount, createdAt]
       properties:
-        id: { type: string }
-        title: { type: string }
-        indicatorName: { type: ["string", "null"] }
-        sourceName: { type: ["string", "null"] }
-        sourceType: { type: ["string", "null"] }
-        domain: { type: ["string", "null"] }
-        itemType: { type: string }
-        publicationDate: { type: ["string", "null"] }
-        discoveryDate: { type: string, format: date-time }
-        trustStatus: { type: string }
-        downloadStatus: { type: string }
-        extractionStatus: { type: string }
-        reviewStatus: { type: string }
-        fetchChannel: { type: string }
-        isDemo: { type: boolean }
-
-    ContentList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/ContentItem" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    DownloadMetadata:
-      type: object
-      properties:
-        fileName: { type: ["string", "null"] }
-        mimeType: { type: ["string", "null"] }
-        extension: { type: ["string", "null"] }
-        sizeBytes: { type: ["integer", "null"] }
-        checksum: { type: ["string", "null"] }
-        downloadedAt: { type: ["string", "null"], format: date-time }
-        storagePath: { type: ["string", "null"] }
-        status: { type: ["string", "null"] }
-
-    ExtractedField:
-      type: object
-      required: [name]
-      properties:
-        name: { type: string }
-        value: { type: ["string", "null"] }
-        confidence: { type: ["number", "null"] }
-        method: { type: ["string", "null"] }
-        sourceReference: { type: ["string", "null"] }
-        correctedValue: { type: ["string", "null"] }
-        approvedValue: { type: ["string", "null"] }
-
-    ExtractedContent:
-      type: object
-      properties:
-        text: { type: ["string", "null"] }
-        confidence: { type: ["number", "null"] }
-        method: { type: ["string", "null"] }
-        warnings:
-          type: array
-          items: { type: string }
-        extractedAt: { type: ["string", "null"], format: date-time }
-        fields:
-          type: array
-          items: { $ref: "#/components/schemas/ExtractedField" }
-
-    LineageStep:
-      type: object
-      required: [stage, label, status]
-      properties:
-        stage: { type: string }
-        label: { type: string }
-        status: { type: string }
-        detail: { type: ["string", "null"] }
-
-    ReviewHistoryEntry:
-      type: object
-      required: [id, reviewer, action, timestamp]
-      properties:
-        id: { type: string }
-        reviewer: { type: string }
-        action: { type: string }
-        comments: { type: ["string", "null"] }
-        timestamp: { type: string, format: date-time }
-
-    ContentDetail:
-      allOf:
-        - $ref: "#/components/schemas/ContentItem"
-        - type: object
-          properties:
-            originalUrl: { type: ["string", "null"] }
-            resolvedUrl: { type: ["string", "null"] }
-            canonicalUrl: { type: ["string", "null"] }
-            queryName: { type: ["string", "null"] }
-            runId: { type: ["string", "null"] }
-            resolutionMethod: { type: ["string", "null"] }
-            indicators:
-              type: array
-              items: { type: string }
-            download: { $ref: "#/components/schemas/DownloadMetadata" }
-            extraction: { $ref: "#/components/schemas/ExtractedContent" }
-            reviewHistory:
-              type: array
-              items: { $ref: "#/components/schemas/ReviewHistoryEntry" }
-            lineage:
-              type: array
-              items: { $ref: "#/components/schemas/LineageStep" }
-
-    ReviewTask:
-      type: object
-      required: [id, contentId, title, status, indicatorName, createdAt]
-      properties:
-        id: { type: string }
-        contentId: { type: string }
-        title: { type: string }
-        status: { type: string }
-        indicatorName: { type: ["string", "null"] }
-        sourceName: { type: ["string", "null"] }
-        itemType: { type: ["string", "null"] }
-        confidence: { type: ["number", "null"] }
-        warningsCount: { type: integer }
-        assignedTo: { type: ["string", "null"] }
-        createdAt: { type: string, format: date-time }
-
-    ReviewTaskList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/ReviewTask" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    ReviewTaskDetail:
-      allOf:
-        - $ref: "#/components/schemas/ReviewTask"
-        - type: object
-          properties:
-            content: { $ref: "#/components/schemas/ContentDetail" }
-            fields:
-              type: array
-              items: { $ref: "#/components/schemas/ExtractedField" }
-            history:
-              type: array
-              items: { $ref: "#/components/schemas/ReviewHistoryEntry" }
-
-    ReviewFieldValue:
-      type: object
-      required: [name, value]
-      properties:
-        name: { type: string }
-        value: { type: ["string", "null"] }
-
-    ReviewDraftInput:
-      type: object
-      properties:
-        fields:
-          type: array
-          items: { $ref: "#/components/schemas/ReviewFieldValue" }
-        comment: { type: string }
-
-    ReviewDecisionInput:
-      type: object
-      required: [decision]
-      properties:
-        decision: { type: string, enum: [approve, reject, request_correction, return_to_analyst, mark_irrelevant] }
-        comment: { type: string }
-        fields:
-          type: array
-          items: { $ref: "#/components/schemas/ReviewFieldValue" }
-
-    ReviewPublishInput:
-      type: object
-      properties:
-        comment: { type: string }
-        acknowledgeWarnings: { type: boolean }
-        fields:
-          type: array
-          items: { $ref: "#/components/schemas/ReviewFieldValue" }
-
-    PublishedRecord:
-      type: object
-      required:
-        - id
-        - version
-        - indicatorName
-        - value
-        - unit
-        - kind
-        - publishedBy
-        - publishedAt
-        - superseded
-      properties:
-        id: { type: string }
-        version: { type: integer }
-        indicatorName: { type: string }
-        institution: { type: ["string", "null"] }
-        publicationDate: { type: ["string", "null"] }
-        targetPeriod: { type: ["string", "null"] }
-        value: { type: ["string", "null"] }
-        unit: { type: ["string", "null"] }
-        kind: { type: string }
-        sourceName: { type: ["string", "null"] }
-        publishedBy: { type: string }
-        publishedAt: { type: string, format: date-time }
-        superseded: { type: boolean }
-        isDemo: { type: boolean }
-
-    PublishedList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/PublishedRecord" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    RecordVersion:
-      type: object
-      required: [version, value, publishedBy, publishedAt]
-      properties:
-        version: { type: integer }
-        value: { type: ["string", "null"] }
-        unit: { type: ["string", "null"] }
-        publishedBy: { type: string }
-        publishedAt: { type: string, format: date-time }
-        note: { type: ["string", "null"] }
-
-    RecordVersionList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/RecordVersion" }
-
-    PublishedRecordDetail:
-      allOf:
-        - $ref: "#/components/schemas/PublishedRecord"
-        - type: object
-          properties:
-            contentId: { type: ["string", "null"] }
-            lineage:
-              type: array
-              items: { $ref: "#/components/schemas/LineageStep" }
-            versions:
-              type: array
-              items: { $ref: "#/components/schemas/RecordVersion" }
-
-    ExceptionItem:
-      type: object
-      required:
-        - id
-        - exceptionNumber
-        - category
-        - severity
-        - status
-        - summary
-        - createdAt
-      properties:
-        id: { type: string }
-        exceptionNumber: { type: string }
-        category: { type: string }
-        severity: { type: string }
-        status: { type: string }
-        summary: { type: string }
-        indicatorName: { type: ["string", "null"] }
-        sourceName: { type: ["string", "null"] }
-        assignedTo: { type: ["string", "null"] }
-        retryCount: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-
-    ExceptionList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/ExceptionItem" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    ExceptionComment:
-      type: object
-      required: [id, author, body, timestamp]
-      properties:
-        id: { type: string }
-        author: { type: string }
-        body: { type: string }
-        timestamp: { type: string, format: date-time }
-
-    ExceptionDetail:
-      allOf:
-        - $ref: "#/components/schemas/ExceptionItem"
-        - type: object
-          properties:
-            technicalDetails: { type: ["string", "null"] }
-            contentId: { type: ["string", "null"] }
-            runId: { type: ["string", "null"] }
-            resolutionNotes: { type: ["string", "null"] }
-            comments:
-              type: array
-              items: { $ref: "#/components/schemas/ExceptionComment" }
-
-    AssignInput:
-      type: object
-      required: [assignee]
-      properties:
-        assignee: { type: string }
-
-    CommentInput:
-      type: object
-      required: [body]
-      properties:
-        body: { type: string, minLength: 1 }
-
-    ExceptionTransitionInput:
-      type: object
-      required: [action]
-      properties:
-        action: { type: string, enum: [retry, resolve, ignore, reopen, investigate] }
-        note: { type: string }
-
-    AuditLog:
-      type: object
-      required: [id, action, entityType, userName, role, timestamp]
-      properties:
-        id: { type: string }
-        action: { type: string }
-        entityType: { type: string }
-        entityId: { type: ["string", "null"] }
-        userName: { type: string }
-        role: { type: string }
-        previousValue: { type: ["string", "null"] }
-        newValue: { type: ["string", "null"] }
-        sessionMeta: { type: ["string", "null"] }
-        timestamp: { type: string, format: date-time }
-
-    AuditList:
-      type: object
-      required: [items, total, page, pageSize]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/AuditLog" }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-
-    Settings:
-      type: object
-      required: [appName, defaultGeography, defaultTimezone, defaultDateFormat, mode]
-      properties:
-        appName: { type: string }
-        defaultGeography: { type: string }
-        defaultTimezone: { type: string }
-        defaultDateFormat: { type: string }
-        mode: { type: string }
-        rssRequestDelayMs: { type: integer }
-        rssFallbackThreshold: { type: integer }
-        dateWindowDays: { type: integer }
-        requestTimeoutSeconds: { type: integer }
-        maxResults: { type: integer }
-        retryCount: { type: integer }
-        backoffIntervalMs: { type: integer }
-        allowedFileTypes:
-          type: array
-          items: { type: string }
-        maxDownloadMb: { type: integer }
-        downloadTimeoutSeconds: { type: integer }
-        maxExtractedTextLength: { type: integer }
-        defaultConfidenceThreshold: { type: number }
-        autoSendLowConfidence: { type: boolean }
-
-    SettingsUpdate:
-      type: object
-      properties:
-        appName: { type: string }
-        defaultGeography: { type: string }
-        defaultTimezone: { type: string }
-        defaultDateFormat: { type: string }
-        rssRequestDelayMs: { type: integer }
-        rssFallbackThreshold: { type: integer }
-        dateWindowDays: { type: integer }
-        requestTimeoutSeconds: { type: integer }
-        maxResults: { type: integer }
-        retryCount: { type: integer }
-        backoffIntervalMs: { type: integer }
-        allowedFileTypes:
-          type: array
-          items: { type: string }
-        maxDownloadMb: { type: integer }
-        downloadTimeoutSeconds: { type: integer }
-        maxExtractedTextLength: { type: integer }
-        defaultConfidenceThreshold: { type: number }
-        autoSendLowConfidence: { type: boolean }
-
-    IntegrationStatus:
-      type: object
-      required: [name, configured, status]
-      properties:
-        name: { type: string }
-        configured: { type: boolean }
-        status: { type: string }
-        detail: { type: ["string", "null"] }
-
-    IntegrationStatusList:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/IntegrationStatus" }
+        id:
+          type: string
+        indicator:
+          type: string
+        searchTerms:
+          type: string
+        method:
+          $ref: "#/components/schemas/SearchMethod"
+        source:
+          type: ["string", "null"]
+        fileType:
+          type: ["string", "null"]
+        dateFrom:
+          type: ["string", "null"]
+        dateTo:
+          type: ["string", "null"]
+        maxResults:
+          type: integer
+        generatedQuery:
+          type: string
+        resultCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time

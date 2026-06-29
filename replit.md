@@ -1,59 +1,66 @@
-# US Macro Source Discovery & Ingestion Console
+# Economic Document Finder
 
-A full-stack enterprise console for discovering, ingesting, extracting, deduplicating, reviewing, publishing, and exporting US macroeconomic data from official sources (Channel A) and research/news documents (Channel B). Includes JWT/cookie auth, role-based access control, an immutable audit log, and Demo + Live operating modes.
+A small, focused tool for discovering and securely downloading US macroeconomic data and documents from official sources. One screen, three sections: Search configuration, Results, and Download & search history. No auth, no roles, no dashboards — just search and download.
 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server
-- `pnpm --filter @workspace/macro-console run dev` — run the web console (frontend)
+- `pnpm --filter @workspace/macro-console run dev` — run the web app (frontend)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm --filter @workspace/macro-console run typecheck` — typecheck the frontend only
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` (Postgres), `SESSION_SECRET` (auth session signing)
+- Required env: `DATABASE_URL` (Postgres)
+- Optional env: `SERPAPI_KEY` — enables the two SerpAPI search methods. Without it, only Google News RSS works.
+
+## Search methods
+
+Three explicit methods, no automatic fallback between them. The live query preview shown in the UI matches exactly what the server executes.
+
+- **Google News RSS** — free, no key required. Queries Google News' RSS feed.
+- **Google File Search (SerpAPI)** — default. Finds documents (PDF/XLSX/CSV/DOCX) via SerpAPI's Google engine. Requires `SERPAPI_KEY`.
+- **SerpAPI News Search** — news results via SerpAPI's Google News engine. Requires `SERPAPI_KEY`.
+
+When `SERPAPI_KEY` is absent the two SerpAPI methods are disabled in the UI and rejected (400) by the server. No fake/placeholder results are ever returned.
+
+## Secure downloader
+
+`POST /api/download` fetches a document server-side with SSRF protection: blocks non-public hosts (localhost, private/link-local IPs) via DNS resolution checks, enforces a 25MB cap, and restricts to document content types. Files are stored on disk under `artifacts/api-server/data/downloads/` (gitignored) and streamed back via `GET /api/download/{id}/file`. Clearing history (`DELETE /api/history`) also deletes the stored files.
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5, cookie-based JWT sessions, RBAC middleware
-- Web: React + Vite + wouter, TanStack Query, react-hook-form + zod, framer-motion, shadcn/ui (forced dark theme)
-- DB: PostgreSQL + Drizzle ORM
+- API: Express 5 (no auth)
+- Web: React + Vite, TanStack Query, shadcn/ui (forced dark theme), framer-motion
+- DB: PostgreSQL + Drizzle ORM (two tables: `search_history`, `download_history`)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (React Query hooks + Zod schemas from OpenAPI spec)
+- Search: `fetch` + `fast-xml-parser` (RSS); SerpAPI via REST
 
 ## Where things live
 
-- `artifacts/api-server/` — Express API. Routes in `src/routes/*.ts`; demo data seeding in `src/lib/seed.ts`.
-- `artifacts/macro-console/` — web console. 11 pages in `src/pages/*.tsx`; layout in `src/components/layout/app-shell.tsx`; area-specific components under `src/components/<area>/`.
-- `artifacts/macro-console/src/lib/permissions.ts` — `usePermissions()` hook + `ROLE_DENIED_MESSAGE` (source of truth for client RBAC).
-- `artifacts/macro-console/src/lib/format.ts` — date/number/status formatting helpers + `statusClasses`.
+- `artifacts/api-server/` — Express API. Routes in `src/routes/*.ts` (health, config, search, download, history). `src/lib/search.ts` (the 3 search methods), `src/lib/download.ts` (SSRF-safe downloader), `src/lib/paths.ts` (download storage paths).
+- `artifacts/macro-console/` — web app. Single page `src/pages/finder.tsx`; `src/components/finder/{result-card,method-guide}.tsx`; entry `src/App.tsx` (no router).
+- `lib/finder-core/` — shared, framework-agnostic logic: indicators, sources (domain map), trusted domains, query builders (preview == execution), shared types.
 - `lib/api-client-react/src/generated/` — generated hooks (`api.ts`) and types (`api.schemas.ts`). **Source of truth for all frontend API calls.**
 - `lib/db/` — Drizzle schema.
-- API contract: OpenAPI spec in `lib/api-spec/` (drives codegen).
+- API contract: OpenAPI spec in `lib/api-spec/` (drives codegen). The OpenAPI `info.title` stays `"Api"` — it controls generated filenames.
 
 ## Architecture decisions
 
-- Contract-first: the OpenAPI spec drives generated React Query hooks and Zod schemas. Frontend imports hooks/types ONLY from `@workspace/api-client-react`; never hand-write fetch calls.
-- RBAC is enforced server-side on all mutations; the client mirrors it via `usePermissions()` to disable/gate actions. Pages are viewable by any authenticated role with actions gated — admin: full; analyst: manage entities/run ingestion/act on content/manage exceptions; reviewer: review queue; settings editing is admin-only.
-- Detail-fetch hooks must pass `{ query: { enabled, queryKey: getGet*QueryKey(id) } }` so cache keys stay stable per-entity.
-- Demo mode seeds realistic data (6 indicators, 8 sources, queries, runs, content, review tasks, exceptions, published records, audit logs). The audit log is append-only/immutable.
-
-## Product
-
-11 navigable pages: Dashboard (KPIs, trends, activity), Indicators, Sources, Query Studio, Ingestion Runs, Content Library, Review Queue, Exceptions, Published Data, Audit Logs, Settings. Full pipeline: ingestion → download → extraction → dedup → review → publish → export, plus exception handling and audit trail.
-
-Seeded demo accounts:
-- `administrator` / `Admin123!` (administrator)
-- `analyst` / `Analyst123!` (analyst)
-- `reviewer` / `Reviewer123!` (reviewer)
+- Contract-first: the OpenAPI spec drives generated React Query hooks and Zod schemas. The frontend imports hooks/types ONLY from `@workspace/api-client-react`; never hand-write fetch calls.
+- Query building lives in `@workspace/finder-core` and is shared by the UI (live preview) and the server (execution) so the preview is always exactly what runs.
+- The binary file-stream route (`/api/download/{id}/file`) is implemented in Express only (not in the OpenAPI spec, since it returns a binary stream). The file download is a plain anchor to that URL, not a generated hook.
+- Zod response schemas use `.object()` which strips unknown keys, so internal fields like `storedPath` never leak in API responses.
 
 ## Gotchas
 
-- Client-side list search is debounced with `useEffect([search])` (NOT a `useState` initializer — that runs once and never tracks input). Reset `page` to 1 when the debounced search changes.
-- shadcn/ui `<SelectItem>` values must be non-empty. For an optional "None" choice use a sentinel value (e.g. `"none"`) and map it to `""`/`undefined` in the payload.
-- `SettingsUpdate` has no `mode` field — operating mode is read-only display; do not send it on update.
-- Do not modify `App.tsx`, `app-shell`, or `login` page structure when adding pages.
+- `finder-core`'s tsconfig needs `"lib": ["ES2022", "DOM"]` for `URL`/`URLSearchParams`.
+- Deleting a lib's `dist`/`.tsbuildinfo` causes TS6305 in leaf typechecks. Fix: `find lib -name "*.tsbuildinfo" -delete; rm -rf lib/*/dist; npx tsc --build --force`.
+- shadcn/ui `<SelectItem>` values must be non-empty. For optional "Any/None" choices use a sentinel value (e.g. `"any"`) and map it to `null`/`undefined` in the payload.
+- The "Max results" `<Select>` changes grid position when the method toggles document mode; give its `<SelectValue>` explicit children so it doesn't render blank after the remount.
+- After a large frontend rewrite, the dev preview can keep an orphaned React instance alive via HMR (stale state). A hard refresh, or the production build, clears it.
 
 ## User preferences
 
@@ -61,4 +68,4 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Pointers
 
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.

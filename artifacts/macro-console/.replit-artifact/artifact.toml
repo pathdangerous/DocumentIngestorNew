@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "US Macro Source Discovery & Ingestion Console"
+title = "Economic Document Finder"
 version = "1.0.0"
 id = "artifacts/macro-console"
 router = "path"

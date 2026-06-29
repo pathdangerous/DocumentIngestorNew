@@ -1,0 +1,1 @@
+- [Secure downloader SSRF + content validation](secure-downloader.md) — naive IPv6 checks and extension-based type checks both have bypasses; use ipaddr.js unicast-only + magic bytes.
