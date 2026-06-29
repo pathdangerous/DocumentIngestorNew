@@ -1,0 +1,1452 @@
+Build a Complete US Macro Source Discovery and Ingestion Platform
+Build a production-quality, full-stack web application called:
+US Macro Source Discovery & Ingestion Console
+The application will discover, ingest, review, validate, and publish US macroeconomic news, institutional documents, and official economic data.
+This must be a functional application, not a static prototype. Every visible button, form, filter, navigation item, status, table action, and workflow must work.
+Do not stop after creating the UI. Implement the database, backend APIs, ingestion logic, extraction workflow, review process, exception handling, audit trail, seed data, tests, and deployment documentation.
+1. Primary Business Objective
+The application must help analysts monitor US macroeconomic indicators through two complementary ingestion channels.
+Channel A: Official Economic Data
+Collect structured official values from sources such as:
+FRED
+Bureau of Labor Statistics
+Bureau of Economic Analysis
+Federal Reserve
+US Treasury
+US Census Bureau
+This channel represents authoritative actual values and officially published data.
+Channel B: Research and Document Discovery
+Discover:
+News coverage
+Government press releases
+Institutional reports
+Policy statements
+PDF documents
+Excel data tables
+CSV files
+Forecast documents
+Analyst and institutional commentary
+Use:
+Google News RSS as the default free news-discovery mechanism
+SerpAPI as an optional fallback for sparse news results
+SerpAPI standard Google search for site: and filetype: document discovery
+Direct document downloading after a result URL is discovered
+Do not scrape Google Search result HTML directly.
+Do not attempt to bypass paywalls, login walls, CAPTCHAs, anti-bot systems, or publisher access restrictions.
+2. Technology Stack
+Use the following stack unless there is a strong technical reason not to.
+Frontend
+React
+TypeScript
+Vite
+Tailwind CSS
+React Router
+TanStack Query
+React Hook Form
+Zod
+Recharts
+Lucide icons
+Backend
+Python
+FastAPI
+SQLAlchemy
+Alembic migrations
+Pydantic
+PostgreSQL
+HTTPX or Requests
+Feedparser
+Pandas
+OpenPyXL
+PyMuPDF or pdfplumber
+BeautifulSoup only for safe parsing of content already retrieved
+JWT authentication
+Passlib or bcrypt password hashing
+Background Processing
+For the initial Replit implementation:
+Create a database-backed job runner
+Support manual ingestion runs
+Support retryable background jobs
+Use APScheduler only for application-level demonstration scheduling
+Keep the scheduler abstraction replaceable so it can later move to Azure Functions, Azure Container Apps Jobs, or another enterprise scheduler
+Do not introduce Redis or Celery unless genuinely required.
+Storage
+PostgreSQL for structured metadata
+Local application storage for downloaded files in development
+Create a storage abstraction so Azure Blob Storage can be added later
+Never store uploaded or downloaded files directly inside database text columns
+3. Project Structure
+Use a clean monorepo structure similar to:
+/
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── layouts/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── types/
+│   │   └── utils/
+│   └── package.json
+│
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   │   ├── ingestion/
+│   │   │   ├── extraction/
+│   │   │   ├── storage/
+│   │   │   ├── review/
+│   │   │   └── exports/
+│   │   ├── workers/
+│   │   └── main.py
+│   ├── migrations/
+│   ├── fixtures/
+│   ├── tests/
+│   └── requirements.txt
+│
+├── storage/
+├── scripts/
+├── .env.example
+├── README.md
+└── replit.md
+Keep frontend and backend concerns separate.
+Do not place all backend logic inside a single file.
+4. User Roles
+Implement role-based access control.
+Administrator
+Can:
+Manage users
+Manage indicators
+Manage sources
+Manage queries
+Configure schedules
+Run ingestion
+Manage settings
+Retry failed jobs
+Review and publish records
+View audit logs
+Analyst
+Can:
+View dashboards
+Manage indicator queries
+Test searches
+Run ingestion
+Review discovered content
+Correct extracted fields
+Submit items for approval
+Reviewer
+Can:
+Review extracted records
+Approve
+Reject
+Request correction
+Publish approved records
+Resolve review-related exceptions
+Create seeded development accounts for all three roles.
+Store development credentials in the README, but do not use those credentials in production mode.
+5. Authentication
+Create:
+Login screen
+Logout
+JWT access token
+Protected routes
+Role-based route access
+Password hashing
+Current-user endpoint
+Session expiry handling
+Friendly error messages
+Do not create public user registration because this is an internal enterprise platform.
+6. Main Application Navigation
+Create a responsive left navigation with:
+Dashboard
+Indicators
+Sources
+Query Studio
+Ingestion Runs
+Content Library
+Review Queue
+Exceptions
+Published Data
+Audit Logs
+Settings
+Include:
+Collapsible desktop sidebar
+Mobile navigation drawer
+User profile menu
+Role badge
+Environment badge showing Demo or Live mode
+7. Application Design
+Create a professional enterprise data-platform interface.
+Use:
+Light background
+White content cards
+Slate or navy navigation
+Blue accent colour
+Clear status chips
+Spacious layouts
+Consistent tables
+Accessible contrast
+Responsive desktop, tablet, and mobile design
+Do not make the interface look like a consumer news website.
+Do not copy another product’s visual identity.
+Use reusable:
+Page headers
+Filter bars
+Data tables
+Status badges
+Empty states
+Loading states
+Error states
+Confirmation dialogs
+Side panels
+Detail drawers
+Form controls
+Toast notifications
+8. Dashboard
+The Dashboard must show live values based on the database.
+Summary Cards
+Show:
+Active indicators
+Active sources
+Articles discovered in the last 24 hours
+Documents discovered in the last 24 hours
+Official releases detected
+Items awaiting review
+Open exceptions
+Last ingestion run status
+Charts
+Include:
+Items discovered by day
+Items by indicator
+Items by source type
+Ingestion success versus failure
+RSS versus SerpAPI usage
+Review status distribution
+Recent Activity
+Show:
+Recent ingestion runs
+Recent discovered content
+Recent exceptions
+Recent review decisions
+Every dashboard value must come from backend APIs. Do not hardcode chart totals.
+Seed realistic data so the dashboard is meaningful before the first live run.
+9. Indicator Management
+Create an Indicators page.
+Each indicator must include:
+Name
+Code
+Category
+Geography
+Description
+Unit
+Frequency
+Official source
+Release type
+Default recency window
+Active or inactive status
+Created date
+Updated date
+Seed at least these indicators:
+Consumer Price Index
+Core Personal Consumption Expenditures
+Gross Domestic Product
+Nonfarm Payrolls
+Unemployment Rate
+Federal Funds Rate
+FOMC Statements and Minutes
+US Treasury Yields
+Purchasing Managers Index
+Housing Market
+US Trade Balance
+IMF US Outlook
+World Bank US Outlook
+Allow:
+Search
+Filtering
+Sorting
+Pagination
+Create
+Edit
+Activate
+Deactivate
+View details
+Deleting indicators with related records should be blocked. Use deactivation instead.
+10. Source Registry
+Create a configurable source registry.
+Each source must contain:
+Source name
+Canonical domain
+Source type
+Trust level
+Country
+Active status
+Supported content types
+Source-name aliases
+Indicator coverage
+API availability
+API base identifier
+Notes
+Source types:
+Primary institutional
+International institutional
+Financial news
+Wire service
+Market news
+Regional Federal Reserve
+Think tank
+Other
+Seed sources including:
+Federal Reserve
+FRED
+Bureau of Labor Statistics
+Bureau of Economic Analysis
+US Treasury
+US Census Bureau
+Congressional Budget Office
+IMF
+World Bank
+OECD
+BIS
+Reuters
+Bloomberg
+Financial Times
+Wall Street Journal
+Associated Press
+CNBC
+MarketWatch
+Federal Reserve Bank of New York
+Federal Reserve Bank of Atlanta
+Federal Reserve Bank of San Francisco
+Brookings Institution
+Peterson Institute
+Trust must primarily be validated through the canonical hostname and aliases.
+Do not rely only on exact displayed source-name matching.
+11. Query Studio
+Create a complete Query Studio for configuring, testing, and saving discovery queries.
+Query Fields
+Include:
+Query name
+Indicator
+Query type
+Channel
+Search terms
+Exact phrases
+Included domains
+Excluded domains
+Included words
+Excluded words
+Title terms
+File type
+Recency window
+Start date
+End date
+Maximum results
+Trusted sources only
+Active status
+Query Types
+Support:
+Google News RSS
+SerpAPI news fallback
+SerpAPI document search
+Official API query
+Query Builder
+Allow users to construct operators including:
+Exact phrases
+site:
+filetype:
+after:
+before:
+when:
+intitle:
+OR
+Excluded words
+Show the generated query in a read-only preview.
+Test Query
+The Test Query action must:
+Run the selected query
+Show results without saving them to the main content library
+Display title
+Source
+Domain
+Publication date
+URL
+Snippet
+Result type
+Trusted or untrusted status
+Resolution status
+Duplicate possibility
+Fetch method
+Allow a tested query to be saved after validation.
+Do not fake query results when live mode is enabled.
+In demo mode, use clearly labelled fixture responses.
+12. Default Query Templates
+Seed editable templates for the main indicators.
+Examples:
+CPI News
+Terms:
+CPI
+Consumer Price Index
+Inflation
+Trusted sources:
+bls.gov
+reuters.com
+bloomberg.com
+wsj.com
+ft.com
+apnews.com
+Default recency:
+14 days
+GDP Documents
+Construct a document query using:
+site:bea.gov
+filetype:pdf
+Gross Domestic Product
+GDP
+Advance estimate
+Second estimate
+Third estimate
+Employment Documents
+Use:
+site:bls.gov
+filetype:pdf
+Employment Situation
+Nonfarm Payroll
+Unemployment
+FOMC Documents
+Use:
+site:federalreserve.gov
+filetype:pdf
+Monetary policy
+FOMC
+Federal funds rate
+IMF Documents
+Use:
+site:imf.org
+filetype:pdf
+World Economic Outlook
+United States
+Article IV
+Staff Report
+World Bank Documents
+Use:
+site:worldbank.org
+filetype:pdf
+Global Economic Prospects
+Economic Outlook
+Store these templates in the database. Do not hardcode them only inside backend functions.
+13. Ingestion Manager
+Create an Ingestion Runs page.
+Users must be able to:
+Run all active queries
+Run queries for one indicator
+Run one selected query
+Choose discovery date range
+Choose channels
+Enable or disable fallback
+Set maximum results
+View estimated operations before starting
+Cancel a queued run
+Retry a failed run
+Run Statuses
+Use:
+Queued
+Running
+Partially completed
+Completed
+Failed
+Cancelled
+Run Details
+Show:
+Run ID
+Started by
+Start time
+End time
+Duration
+Queries executed
+Articles discovered
+Documents discovered
+Official observations received
+Duplicates skipped
+Items downloaded
+Items extracted
+Exceptions created
+RSS calls
+SerpAPI calls
+API calls
+Error summary
+Create run-level logs that can be viewed in the UI.
+Do not expose internal stack traces to normal users.
+Administrators may view technical error details.
+14. Google News RSS Integration
+Implement a Google News RSS service.
+It must:
+URL encode queries correctly
+Use US English parameters
+Parse XML/RSS safely
+Capture title
+Google result URL
+Source name
+Publication date
+Snippet or summary
+Indicator
+Query
+Fetch method
+Retrieval timestamp
+Implement URL resolution through multiple safe strategies:
+Attempt known Google News URL decoding
+Attempt normal HTTP redirect resolution
+Validate the resolved publisher hostname
+Preserve the original Google News URL if resolution fails
+Do not assume Base64 decoding will work for every URL.
+Preserve:
+Raw URL
+Resolved URL
+Canonical URL
+Resolution method
+Resolution status
+Normalise all parsed publication dates to UTC while preserving the raw date text.
+Implement polite request intervals and configurable timeouts.
+Do not hardcode an undocumented rate-limit value as a guaranteed rule.
+15. Date-Windowed RSS Fetching
+Support date-windowed query execution.
+For broad date ranges:
+Split the search period into configurable windows
+Add after: and before: operators
+Execute each window independently
+Merge results
+Deduplicate the combined output
+Record which date window discovered each item
+Default window size:
+7 days
+Allow administrators to configure:
+1 day
+3 days
+7 days
+14 days
+30 days
+16. SerpAPI Integration
+Implement SerpAPI as an optional integration.
+Use environment variable:
+SERPAPI_KEY
+News Fallback
+Use SerpAPI only when:
+RSS results are below a configurable threshold
+RSS fails
+The user explicitly enables fallback
+Record:
+Why fallback was triggered
+Number of SerpAPI results
+Estimated API calls
+Fetch method on every item
+Document Search
+Use SerpAPI standard Google search to execute:
+site:
+filetype:pdf
+filetype:xlsx
+filetype:csv
+filetype:docx
+Do not scrape Google Search HTML directly.
+If the SerpAPI key is absent:
+Disable live document search
+Show a clear configuration message
+Keep the rest of the tool functional
+Allow demo fixture results
+17. Official Economic Data Connectors
+Create separate backend service classes for:
+FRED
+BLS
+BEA
+Use environment variables where required:
+FRED_API_KEY
+BLS_API_KEY
+BEA_API_KEY
+Keys may be optional depending on the provider’s supported access mode.
+Each connector must have a consistent interface:
+Test connection
+Fetch series metadata
+Fetch observations
+Fetch release metadata
+Return normalised records
+Handle provider errors
+Create structured exceptions
+Record raw provider response where appropriate
+Normalised official observation fields:
+Indicator
+Provider
+Series identifier
+Observation date
+Publication date
+Value
+Unit
+Frequency
+Seasonal adjustment
+Revision status
+Retrieved at
+Raw source reference
+Official data must remain distinguishable from news-derived or document-derived data.
+Do not treat news snippets as official economic values.
+18. Content Library
+Create a central Content Library.
+Support item types:
+News article
+Press release
+PDF
+Excel
+CSV
+Word document
+Official API observation
+Institutional report
+Policy statement
+Research paper
+List View
+Show:
+Title
+Indicator
+Source
+Item type
+Publication date
+Discovery date
+Trust status
+Download status
+Extraction status
+Review status
+Fetch channel
+Include:
+Search
+Filters
+Sorting
+Pagination
+Saved filter state
+Bulk selection
+Filters
+Include:
+Indicator
+Source
+Source type
+Date range
+Item type
+Trust status
+Download status
+Extraction status
+Review status
+Fetch method
+Ingestion run
+Actions
+Support:
+View details
+Open source
+Download
+Re-download
+Extract
+Re-extract
+Add to review queue
+Mark irrelevant
+Link to another indicator
+Flag issue
+View ingestion lineage
+19. Content Detail Page
+Create a detailed page or large side panel.
+Show:
+Discovery Metadata
+Title
+Original URL
+Resolved URL
+Canonical URL
+Source
+Domain
+Publication date
+Discovery date
+Query
+Indicator
+Fetch method
+Ingestion run
+Trusted status
+Download Metadata
+File name
+MIME type
+Extension
+Size
+SHA-256 checksum
+Download timestamp
+Storage path
+Download status
+Extracted Content
+Extracted text
+Extracted tables
+Extracted fields
+Extraction confidence
+Extraction warnings
+Extraction method
+Extraction timestamp
+Review History
+Reviewer
+Action
+Comments
+Before and after values
+Timestamp
+Lineage
+Show a simple lineage view:
+Indicator
+→ Query
+→ Discovery Channel
+→ Source Result
+→ Download
+→ Extraction
+→ Review
+→ Publication
+20. Generic Document Downloader
+Do not create a PDF-only downloader.
+Build a generic secure file downloader.
+It must:
+Use HTTP response content type
+Inspect URL extension
+Use safe file-name generation
+Preserve the correct format
+Support PDF
+Support XLSX
+Support CSV
+Support DOCX
+Enforce configurable maximum file size
+Use request timeouts
+Follow safe redirects
+Calculate SHA-256
+Prevent path traversal
+Prevent unsafe local file references
+Prevent server-side request forgery
+Block:
+localhost
+private IP ranges
+link-local IPs
+internal metadata endpoints
+unsupported schemes
+Do not rename XLSX or CSV files as PDF.
+If content type and file extension conflict, create an exception and preserve diagnostic metadata.
+Default maximum file size:
+25 MB
+Make it configurable through settings.
+21. Content Extraction
+Implement format-specific extraction.
+PDF
+Extract:
+Text
+Page count
+Basic metadata
+Tables where feasible
+XLSX
+Extract:
+Workbook sheet names
+Table previews
+Row and column counts
+Selected sheet data
+CSV
+Extract:
+Encoding
+Columns
+Row count
+Table preview
+DOCX
+Extract:
+Paragraph text
+Basic tables
+Document metadata where available
+Store extraction output separately from the original file.
+Do not overwrite raw downloads.
+22. Structured Field Extraction
+Create an initial rule-based extraction engine.
+Attempt to identify:
+Indicator
+Institution
+Analyst name
+Publication date
+Observation date
+Target period
+Reported value
+Previous value
+Revised value
+Unit
+Frequency
+Direction of change
+Forecast or actual classification
+Supporting commentary
+Each field must include:
+Extracted value
+Confidence score
+Extraction method
+Source text reference
+Reviewer-corrected value
+Final approved value
+Do not fabricate missing values.
+If a value cannot be extracted, leave it empty and create a low-confidence warning where appropriate.
+Keep the extraction architecture extensible so an LLM-based extraction provider can be added later, but do not make the MVP dependent on an external AI model.
+23. Deduplication
+Implement multiple deduplication strategies.
+Use:
+Canonical URL
+URL with tracking parameters removed
+Normalised title hash
+Source plus publication date
+File SHA-256 checksum
+Content fingerprint where available
+Strip common tracking parameters such as:
+utm_source
+utm_medium
+utm_campaign
+utm_term
+utm_content
+gclid
+fbclid
+Do not deduplicate solely on the raw URL.
+If an item appears in multiple queries:
+Keep one canonical content item
+Store all discovery relationships
+Store all associated indicators
+Store all ingestion runs that found it
+24. Review Queue
+Create a dedicated Review Queue.
+Review Statuses
+Use:
+Not reviewed
+In review
+Correction requested
+Approved
+Rejected
+Published
+Review Screen
+Show side-by-side:
+Source document or article metadata
+Extracted text
+Extracted structured fields
+Editable reviewer values
+Confidence scores
+Warnings
+Source references
+Prior review history
+Reviewer actions:
+Save draft
+Approve
+Reject
+Request correction
+Return to analyst
+Publish
+Mark irrelevant
+Add comment
+Require a comment when:
+Rejecting
+Requesting correction
+Overriding a high-confidence extracted value
+Publishing with unresolved warnings
+Prevent publication until required fields pass validation.
+25. Published Data
+Create a Published Data area.
+Published records must be immutable through ordinary editing.
+Corrections must create a new version.
+Show:
+Record version
+Indicator
+Institution
+Publication date
+Target period
+Value
+Unit
+Actual or forecast
+Source
+Published by
+Published at
+Superseded status
+Support:
+CSV export
+JSON export
+Filtered export
+Record-level lineage
+Version history
+Create an export format that is ready for downstream Azure SQL, ADF, and Snowflake integration.
+Do not claim that an actual ADF or Snowflake connection exists unless credentials and integration are configured.
+26. Exception Management
+Create structured exception records.
+Exception Categories
+Include:
+RSS unavailable
+RSS returned no results
+SerpAPI unavailable
+SerpAPI quota issue
+Official API unavailable
+URL resolution failed
+Source not trusted
+Unsupported file type
+Download blocked
+Download timed out
+File too large
+Content-type mismatch
+PDF extraction failed
+Spreadsheet extraction failed
+Invalid publication date
+Missing indicator mapping
+Duplicate conflict
+Conflicting extracted values
+Low extraction confidence
+Review validation failed
+Internal processing error
+Exception Fields
+Include:
+Exception number
+Category
+Severity
+Indicator
+Source
+Content item
+Ingestion run
+Technical details
+User-friendly summary
+Status
+Assigned to
+Created time
+Updated time
+Retry count
+Resolution notes
+Exception Statuses
+Use:
+Open
+Assigned
+Investigating
+Awaiting review
+Resolved
+Ignored
+Actions
+Allow:
+Assign
+Add comment
+Retry
+Resolve
+Ignore
+Reopen
+View technical details
+Navigate to related item or run
+Every retry must be recorded in the audit log.
+27. Audit Logging
+Create an immutable audit log for:
+Login
+Logout
+Indicator changes
+Source changes
+Query changes
+Ingestion runs
+Download attempts
+Extraction attempts
+Review actions
+Publication
+Exception resolution
+Settings changes
+User-management changes
+Store:
+User
+Role
+Action
+Entity type
+Entity identifier
+Previous value
+New value
+Timestamp
+IP or session metadata when available
+Create a searchable Audit Logs page.
+Normal users must not be able to edit or delete audit records.
+28. Settings
+Create a Settings page with sections for:
+General
+Application name
+Default geography
+Default timezone
+Default date format
+Ingestion
+RSS request delay
+RSS fallback threshold
+Date-window size
+Request timeout
+Maximum results
+Retry count
+Backoff interval
+Downloads
+Allowed file types
+Maximum file size
+Download timeout
+Extraction
+Maximum extracted text length
+Default confidence threshold
+Auto-send low-confidence items to review
+Integrations
+Display configuration status for:
+FRED
+BLS
+BEA
+SerpAPI
+Storage provider
+Never display complete secret values.
+Only show:
+Configured
+Not configured
+Connection successful
+Connection failed
+Provide Test Connection actions.
+29. Database Model
+Create proper relational models and Alembic migrations.
+At minimum include:
+users
+roles
+indicators
+sources
+source_aliases
+source_indicator_mappings
+query_definitions
+query_source_mappings
+ingestion_schedules
+ingestion_runs
+ingestion_run_queries
+discovered_items
+item_discoveries
+item_indicators
+downloaded_files
+extraction_runs
+extracted_fields
+official_observations
+review_tasks
+review_decisions
+published_records
+record_versions
+exceptions
+exception_comments
+audit_logs
+application_settings
+Use:
+UUID primary keys where appropriate
+Foreign-key constraints
+Database indexes
+Created and updated timestamps
+Soft deletion or deactivation where appropriate
+JSON fields only when relational modelling is not practical
+Do not store all application data in a single JSON column.
+30. Backend APIs
+Create REST APIs for all application workflows.
+At minimum implement:
+Authentication
+Login
+Current user
+Logout handling
+Indicators
+List
+Create
+Read
+Update
+Activate
+Deactivate
+Sources
+List
+Create
+Read
+Update
+Activate
+Deactivate
+Test domain
+Queries
+List
+Create
+Read
+Update
+Activate
+Deactivate
+Build preview
+Test query
+Ingestion
+Start run
+List runs
+Read run
+Cancel queued run
+Retry failed run
+View run logs
+Content
+List
+Read
+Download
+Extract
+Re-extract
+Mark irrelevant
+Add indicator
+Remove indicator
+Review
+List queue
+Start review
+Save draft
+Approve
+Reject
+Request correction
+Publish
+Exceptions
+List
+Read
+Assign
+Comment
+Retry
+Resolve
+Ignore
+Reopen
+Published Data
+List
+Read
+Export CSV
+Export JSON
+View versions
+Dashboard
+Summary
+Trends
+Recent activity
+Audit
+List
+Filter
+Read
+Use consistent:
+Response models
+Pagination
+Validation
+Error formats
+Authentication
+Authorisation
+31. Demo Mode and Live Mode
+The application must work without API keys.
+Demo Mode
+Use stored fixtures for:
+Google News RSS
+SerpAPI news
+SerpAPI documents
+FRED
+BLS
+BEA
+PDF extraction
+XLSX extraction
+Failed downloads
+Exceptions
+Clearly label all fixture-generated data as Demo Data.
+Do not mix demo records with live records without a visible source-mode field.
+Live Mode
+When valid keys are configured:
+Run real requests
+Record actual request status
+Do not silently fall back to demo results
+Show configuration errors clearly
+Create a global environment status indicator.
+32. Seed Data
+Seed:
+Three roles
+Three development users
+Thirteen indicators
+Trusted source registry
+Query templates
+Sample ingestion runs
+Sample news articles
+Sample PDFs
+Sample Excel items
+Sample extracted fields
+Review tasks
+Open and resolved exceptions
+Published records
+Audit history
+Seed data must demonstrate every major application status.
+33. Error Handling
+Create user-friendly error states for:
+Network failure
+API timeout
+Invalid credentials
+Missing API keys
+No results
+Unsupported document
+Extraction failure
+Download blocked
+Permission denied
+Invalid form
+Database failure
+Do not leave blank screens.
+Do not expose secrets.
+Do not expose raw stack traces to non-administrators.
+34. Security Requirements
+Implement:
+Password hashing
+JWT expiry
+Role validation
+Input validation
+Safe URL validation
+File-size restrictions
+File-type restrictions
+Safe file names
+Secure path handling
+SSRF prevention
+SQLAlchemy parameterisation
+CORS configuration
+Secret storage through Replit Secrets
+No hardcoded API keys
+No hardcoded production passwords
+Create a .env.example containing:
+DATABASE_URL=
+JWT_SECRET=
+SERPAPI_KEY=
+FRED_API_KEY=
+BLS_API_KEY=
+BEA_API_KEY=
+APP_MODE=demo
+MAX_DOWNLOAD_MB=25
+REQUEST_TIMEOUT_SECONDS=30
+35. Testing
+Create automated tests.
+Backend Tests
+Test:
+Authentication
+Role permissions
+Query builder
+RSS parsing
+Date normalisation
+URL canonicalisation
+URL safety checks
+Source trust matching
+SerpAPI response parsing
+Generic document downloading
+File-type detection
+PDF extraction
+XLSX extraction
+CSV extraction
+Deduplication
+Review transitions
+Publication validation
+Exception retry
+Export generation
+Frontend Tests
+Test critical flows:
+Login
+Dashboard rendering
+Indicator creation
+Query testing
+Starting ingestion
+Filtering content
+Reviewing an item
+Resolving an exception
+Exporting published data
+End-to-End Test
+Create one complete automated or scripted test:
+Log in as analyst
+Open CPI indicator
+Test CPI query
+Save query
+Start ingestion
+Confirm results enter Content Library
+Download or use fixture document
+Extract structured fields
+Submit for review
+Log in as reviewer
+Correct one value
+Approve
+Publish
+Export the record
+Confirm audit records exist
+36. README and Documentation
+Create a complete README containing:
+Product overview
+Architecture
+Technology stack
+Local setup
+Replit setup
+Environment variables
+Database migration commands
+Seed commands
+Development accounts
+Running frontend and backend
+Demo mode
+Live mode
+Adding API keys
+Running tests
+Resetting demo data
+Troubleshooting
+Current limitations
+Future Azure migration approach
+Include a Mermaid architecture diagram showing:
+Official APIs
+        │
+        ├──────────────┐
+        │              │
+Google News RSS   SerpAPI Discovery
+        │              │
+        └──────┬───────┘
+               │
+       Ingestion Manager
+               │
+     Download and Extraction
+               │
+       Normalisation and Dedupe
+               │
+       Review and Exceptions
+               │
+          Published Data
+               │
+     Azure SQL / ADF / Snowflake
+          Future Integration
+37. Replit Configuration
+Configure Replit so the application can be launched through one command.
+The development run command must start:
+FastAPI backend
+React frontend
+Use appropriate process management.
+Ensure:
+Frontend can reach backend
+CORS works
+Database migrations run safely
+Seed data can be loaded separately
+The application binds to the correct Replit host and port
+No localhost-only assumptions break the preview
+Create a visible health endpoint:
+/api/health
+It must report:
+Application status
+Database status
+Mode
+Integration configuration status
+Version
+Do not include secret values.
+38. Implementation Sequence
+Build the application in the following phases.
+Do not skip directly to later phases.
+Phase 1: Foundation
+Create monorepo
+Configure frontend
+Configure backend
+Configure PostgreSQL
+Configure migrations
+Create authentication
+Create layout and navigation
+Run the application and fix all errors.
+Phase 2: Core Data Model
+Implement indicators
+Implement sources
+Implement queries
+Implement settings
+Add seed data
+Create CRUD APIs and screens
+Run migrations and tests.
+Phase 3: Discovery
+Implement Google News RSS
+Implement query builder
+Implement query testing
+Implement SerpAPI abstraction
+Implement ingestion runs
+Implement demo fixtures
+Verify discovered results appear correctly.
+Phase 4: Content Processing
+Implement URL resolution
+Implement canonicalisation
+Implement secure downloader
+Implement file metadata
+Implement PDF, XLSX, CSV, and DOCX extraction
+Implement deduplication
+Test each file type.
+Phase 5: Official Data
+Implement FRED connector
+Implement BLS connector
+Implement BEA connector
+Implement normalised observation storage
+Ensure provider failures create exceptions.
+Phase 6: Review and Exceptions
+Implement Review Queue
+Implement review transitions
+Implement publication
+Implement exceptions
+Implement retries
+Implement audit logs
+Test the full workflow.
+Phase 7: Dashboard and Exports
+Connect dashboard to real backend aggregates
+Implement charts
+Implement published-data exports
+Implement lineage views
+Remove all remaining placeholder values.
+Phase 8: Quality and Deployment
+Run automated tests
+Fix console errors
+Fix API errors
+Validate responsive layouts
+Complete README
+Validate demo mode
+Validate live-mode configuration
+Confirm one-command startup
+Do not mark the project complete until the acceptance criteria below pass.
+39. Acceptance Criteria
+The build is complete only when all of the following work.
+A user can log in with seeded accounts.
+Roles restrict access correctly.
+The Dashboard loads database-backed metrics.
+An administrator can create and edit indicators.
+An analyst can create and test a query.
+Google News RSS works in live mode without requiring an API key.
+SerpAPI functionality activates only when configured.
+The tool does not scrape Google result-page HTML.
+A user can manually start an ingestion run.
+Run progress and logs are visible.
+Results appear in the Content Library.
+Trusted-source classification uses canonical domains and aliases.
+URLs are canonicalised and deduplicated.
+PDF, XLSX, CSV, and DOCX files retain their correct formats.
+Unsafe URLs are blocked.
+Extracted fields can be reviewed and corrected.
+Reviewers can approve, reject, and request correction.
+Approved records can be published.
+Published records can be exported as CSV and JSON.
+Failures create structured exceptions.
+Exceptions can be assigned, retried, and resolved.
+All material user actions appear in Audit Logs.
+The application works without external keys in Demo mode.
+Demo records are visibly labelled.
+No important button is non-functional.
+No page contains placeholder text such as “coming soon.”
+No browser-console errors remain.
+No backend tracebacks occur during the primary workflow.
+Automated tests pass.
+The full end-to-end scenario succeeds.
+40. Important Constraints
+Do not:
+Build only a visual prototype
+Leave major buttons without behaviour
+Scrape Google Search HTML directly
+Bypass paywalls
+Bypass anti-bot protections
+Rename every downloaded file as PDF
+Treat snippets as complete article content
+Treat news-reported values as official values
+Hardcode API keys
+Hardcode production credentials
+Store downloaded binary files in normal text fields
+Deduplicate only through raw URLs
+Match trusted sources only through exact displayed names
+Sort unparsed date strings
+Fabricate missing extracted values
+Claim Azure, ADF, or Snowflake integration is live when it is not
+Continue to the next implementation phase while the current phase has errors
+When an integration cannot run because a key is missing, implement the integration completely, show its configuration state, and use explicitly labelled demo fixtures.
+41. Final Delivery
+At completion, provide:
+Working Replit application
+Functional frontend
+Functional backend
+PostgreSQL database and migrations
+Seed data
+Demo mode
+Live integration support
+Automated tests
+Complete README
+Environment variable template
+Architecture documentation
+Known limitations
+Future Azure deployment recommendations
+Before declaring completion:
+Run the complete end-to-end workflow
+Run backend tests
+Run frontend tests
+Check browser console
+Check API logs
+Fix all blocking issues
+Confirm Demo and Live modes are clearly separated
+Summarise exactly what has been implemented and identify any remaining non-blocking limitations

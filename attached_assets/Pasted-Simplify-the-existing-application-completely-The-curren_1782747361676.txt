@@ -1,0 +1,418 @@
+Simplify the existing application completely.
+The current application is significantly more detailed than required. Remove the enterprise workflow and rebuild it as a small, focused tool called:
+Economic Document Finder
+The sole purpose of this application is to allow a user to:
+Select or enter an economic indicator
+Select a specific search method
+Search for relevant articles or downloadable files
+Inspect the returned results
+Open or download a relevant file
+Clearly see which search method produced every result
+Do not build a dashboard, user-management system, approval workflow, review queue, audit system, exception-management module, scheduler, publication workflow, official-observation database, or role-based access control.
+1. Required technology
+Use:
+React
+TypeScript
+Tailwind CSS
+FastAPI
+Python
+Feedparser
+Requests or HTTPX
+Use a simple local SQLite database or JSON-based search history.
+Do not introduce PostgreSQL unless the current application already requires it and removing it would create unnecessary instability.
+2. Application layout
+Create one primary screen with three sections:
+Search configuration
+Search results
+Download and search history
+Use a clean, professional data-research interface.
+3. Search configuration
+Include the following fields.
+Economic indicator
+Provide a dropdown with:
+Consumer Price Index
+Producer Price Index
+Gross Domestic Product
+Personal Consumption Expenditures
+Nonfarm Payrolls
+Unemployment Rate
+Federal Funds Rate
+FOMC Statements
+Treasury Yields
+Housing Starts
+Retail Sales
+Trade Balance
+IMF US Outlook
+World Bank US Outlook
+Custom indicator
+When Custom Indicator is selected, allow free-text entry.
+Search terms
+Prepopulate search terms based on the selected indicator.
+Allow the user to edit them.
+Examples:
+Consumer Price Index:
+"Consumer Price Index" OR "CPI"
+Gross Domestic Product:
+"Gross Domestic Product" OR "GDP"
+Nonfarm Payrolls:
+"Employment Situation" OR "nonfarm payrolls"
+Source
+Provide:
+Any trusted source
+Federal Reserve
+FRED
+Bureau of Labor Statistics
+Bureau of Economic Analysis
+US Treasury
+US Census Bureau
+Congressional Budget Office
+IMF
+World Bank
+OECD
+Custom domain
+When Custom Domain is selected, allow the user to enter a domain.
+Map predefined sources to their canonical domains.
+Examples:
+Federal Reserve → federalreserve.gov
+BLS → bls.gov
+BEA → bea.gov
+US Treasury → treasury.gov
+CBO → cbo.gov
+IMF → imf.org
+World Bank → worldbank.org
+File type
+Provide:
+Any
+PDF
+XLSX
+CSV
+DOCX
+Only show this field when a document-search method is selected.
+Date range
+Include:
+From date
+To date
+Dates are optional.
+Maximum results
+Allow:
+5
+10
+20
+50
+Default to 10.
+Search method
+This is the most important field.
+Provide exactly these options:
+Method 1: Google News RSS
+Display name:
+Google News RSS
+Purpose:
+Find relevant news articles and press-release coverage
+Free
+Does not require an API key
+Primarily returns article metadata and links
+Not intended as the main downloadable-file search method
+Method 2: Google File Search via SerpAPI
+Display name:
+Google File Search via SerpAPI
+Purpose:
+Locate downloadable PDF, XLSX, CSV, and DOCX files
+Use Google site: and filetype: operators
+Requires a SerpAPI key
+This must be the default method
+Use the standard SerpAPI Google engine, not the Google News engine.
+Method 3: SerpAPI News Search
+Display name:
+SerpAPI News Search
+Purpose:
+Search Google News through SerpAPI
+Requires a SerpAPI key
+Used to compare results with Google News RSS
+Do not implement automatic fallback between methods.
+When the user chooses a method, execute only that method.
+If the selected method fails, display the error and allow the user to manually choose another method.
+4. Query preview
+Before the Search button, display the exact generated query.
+For Google File Search, generate queries such as:
+site:bls.gov filetype:pdf "Consumer Price Index" after:2025-01-01 before:2026-01-01
+For GDP:
+site:bea.gov filetype:pdf ("Gross Domestic Product" OR "GDP") after:2025-01-01
+For IMF:
+site:imf.org filetype:pdf ("World Economic Outlook" OR "United States Article IV")
+For Google News RSS, generate a query containing the selected terms, source domain and date filters.
+The query preview must update immediately when any field changes.
+5. Search behaviour
+Google News RSS
+Build a Google News RSS URL using:
+https://news.google.com/rss/search
+Use:
+hl=en-US
+gl=US
+ceid=US:en
+Parse:
+Title
+Source
+Publication date
+Snippet
+Google News URL
+Resolved publisher URL where possible
+Do not promise that every Google News URL can be decoded.
+If URL resolution fails, retain the original Google News URL.
+Google File Search via SerpAPI
+Use:
+https://serpapi.com/search
+Parameters:
+engine=google
+gl=us
+hl=en
+q=<generated query>
+num=<maximum results>
+api_key=<SERPAPI_KEY>
+Parse organic results.
+Capture:
+Title
+Direct URL
+Displayed source
+Domain
+Snippet
+Detected file type
+Search method
+Only include likely document results when a file type is selected.
+SerpAPI News Search
+Use the relevant SerpAPI Google News engine.
+Capture:
+Title
+URL
+Source
+Publication date
+Snippet
+Search method
+6. Search results
+Display results in a clean table or card list.
+For every result show:
+Title
+Source
+Domain
+Publication date, when available
+Snippet
+Detected file type
+Trusted-source status
+Exact search method used
+Direct URL
+Include buttons:
+Open Source
+Download File
+Copy URL
+Only show Download File when the result appears to be a downloadable document.
+Show a prominent method badge such as:
+Method: Google File Search via SerpAPI
+or:
+Method: Google News RSS
+Never hide or rename the actual method.
+7. Trusted-source validation
+Create a small trusted-domain registry containing:
+federalreserve.gov
+fred.stlouisfed.org
+bls.gov
+bea.gov
+treasury.gov
+census.gov
+cbo.gov
+imf.org
+worldbank.org
+oecd.org
+bis.org
+newyorkfed.org
+atlantafed.org
+frbsf.org
+Validate using the parsed hostname.
+Do not trust a URL merely because a trusted domain appears somewhere in the URL text.
+For example:
+https://bls.gov/report.pdf
+is trusted.
+But:
+https://bls.gov.fake-domain.com/report.pdf
+is not trusted.
+8. File downloading
+Implement a generic document downloader supporting:
+PDF
+XLSX
+CSV
+DOCX
+Do not assume every file is a PDF.
+Determine the file type using:
+HTTP Content-Type
+URL extension
+Content-Disposition filename
+Preserve the correct extension.
+Before download, block:
+localhost
+127.0.0.1
+private IP ranges
+link-local addresses
+file URLs
+FTP URLs
+internal metadata endpoints
+Use:
+Safe filenames
+Request timeouts
+Maximum file size of 25 MB
+Redirect validation
+After download, display:
+Filename
+File type
+File size
+Source URL
+Download date
+Search method that located the file
+Provide a button to download the saved file to the user’s computer.
+9. Search and download history
+Create a simple History section.
+Store:
+Search history
+Indicator
+Generated query
+Selected method
+Search date
+Number of results
+Source
+File type
+Download history
+File title
+Filename
+Source
+URL
+File type
+Download date
+Method used to locate it
+Allow:
+View search again
+Repeat search
+Clear history
+No advanced audit logging is required.
+10. API-key behaviour
+Use Replit Secrets:
+SERPAPI_KEY
+Google News RSS must work without an API key.
+When SerpAPI is not configured:
+Keep Google News RSS functional
+Disable the two SerpAPI options
+Display:
+SerpAPI is not configured. Add SERPAPI_KEY in Replit Secrets to use this method.
+Do not generate fake live results.
+A clearly labelled Demo Results toggle may be included for UI testing, but demo results must never appear when the user expects a live search.
+11. Method information panel
+Add a small expandable section called:
+How each method works
+Explain:
+Google News RSS
+Free
+Finds article coverage
+Useful for seeing what is being reported about an indicator
+May not provide a directly downloadable primary document
+Google File Search via SerpAPI
+Uses standard Google search
+Uses site: and filetype: operators
+Best method for locating official PDFs, Excel files, and CSV files
+Requires SerpAPI
+SerpAPI News Search
+Paid Google News result access
+Useful for comparing with Google News RSS
+Mainly finds articles rather than primary data files
+This information must also be shown beside the method dropdown through helper text.
+12. Remove unnecessary existing functionality
+Remove or hide:
+Dashboard analytics
+Authentication
+User roles
+User administration
+Indicator administration
+Source administration
+Review queue
+Approvals
+Publishing
+Exception-management dashboard
+Audit logs
+Scheduled ingestion
+Official API connectors
+Structured-field extraction
+Data lineage workflow
+ADF integration
+Snowflake integration
+Azure integration
+Multi-stage ingestion workflow
+Do not leave empty navigation items for removed modules.
+13. Required test cases
+Test these exact flows.
+Test 1: Google News RSS
+Search:
+Indicator: Consumer Price Index
+Source: Bureau of Labor Statistics
+Method: Google News RSS
+Maximum results: 10
+Expected:
+Search executes without an API key
+Results display the Google News RSS method badge
+Article metadata appears
+Open Source works
+Test 2: PDF file discovery
+Search:
+Indicator: Consumer Price Index
+Source: Bureau of Labor Statistics
+File type: PDF
+Method: Google File Search via SerpAPI
+Expected generated query:
+site:bls.gov filetype:pdf ("Consumer Price Index" OR "CPI")
+Expected:
+SerpAPI standard Google search is used
+PDF results appear
+Method badge is correct
+Open Source works
+Download File works
+Test 3: Excel discovery
+Search:
+Indicator: Gross Domestic Product
+Source: Bureau of Economic Analysis
+File type: XLSX
+Method: Google File Search via SerpAPI
+Expected query includes:
+site:bea.gov filetype:xlsx
+Expected:
+XLSX file retains the XLSX extension
+File is not renamed as PDF
+Test 4: Method comparison
+Run the same CPI search with:
+Google News RSS
+SerpAPI News Search
+Google File Search via SerpAPI
+Expected:
+Search history stores three separate searches
+Every search identifies its method
+Results are not silently mixed
+File search produces document-oriented results
+News methods produce article-oriented results
+Test 5: Missing SerpAPI key
+Remove or omit SERPAPI_KEY.
+Expected:
+Google News RSS still works
+SerpAPI methods are disabled
+Clear configuration guidance appears
+No application crash occurs
+14. Completion criteria
+The application is complete when:
+It has one clear main screen.
+A user can select an economic indicator.
+A user can choose a specific search method.
+The exact generated query is visible.
+Google News RSS works without an API key.
+SerpAPI file search works when configured.
+Results identify the search method.
+A user can open a source.
+A user can download PDF, XLSX, CSV, or DOCX files.
+Downloaded files preserve their correct format.
+Search and download history are visible.
+No automatic hidden fallback occurs.
+No removed enterprise modules remain in navigation.
+The application starts successfully through the Replit Run button.
+Browser console and backend logs contain no blocking errors.
+Do not expand the scope beyond these requirements.
