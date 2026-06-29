@@ -17,6 +17,8 @@ export interface SearchConfig {
   dateTo: string | null;
   maxResults: number;
   method: SearchMethod;
+  /** Geography id (see GEOGRAPHIES), e.g. "us". Localizes the query and results. */
+  geography: string;
 }
 
 export interface SearchResultItem {

@@ -12,6 +12,8 @@ export interface SearchInput {
   /** @minLength 1 */
   indicator: string;
   /** @minLength 1 */
+  geography: string;
+  /** @minLength 1 */
   searchTerms: string;
   method: SearchMethod;
   /** @nullable */

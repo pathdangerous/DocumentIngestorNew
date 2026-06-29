@@ -180,9 +180,12 @@ components:
 
     SearchInput:
       type: object
-      required: [indicator, searchTerms, method, maxResults]
+      required: [indicator, geography, searchTerms, method, maxResults]
       properties:
         indicator:
+          type: string
+          minLength: 1
+        geography:
           type: string
           minLength: 1
         searchTerms:
@@ -293,11 +296,13 @@ components:
     SearchHistoryEntry:
       type: object
       required:
-        [id, indicator, searchTerms, method, source, fileType, dateFrom, dateTo, maxResults, generatedQuery, resultCount, createdAt]
+        [id, indicator, geography, searchTerms, method, source, fileType, dateFrom, dateTo, maxResults, generatedQuery, resultCount, createdAt]
       properties:
         id:
           type: string
         indicator:
+          type: string
+        geography:
           type: string
         searchTerms:
           type: string

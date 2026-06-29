@@ -8,6 +8,7 @@ import {
   detectFileType,
   getHostname,
   isTrustedHostname,
+  resolveGeography,
 } from "@workspace/finder-core";
 
 const USER_AGENT = "EconomicDocumentFinder/1.0 (+https://replit.com)";
@@ -40,13 +41,13 @@ export async function executeSearch(
 
   switch (config.method) {
     case "google_news_rss":
-      results = await searchGoogleNewsRss(generatedQuery);
+      results = await searchGoogleNewsRss(generatedQuery, config.geography);
       break;
     case "serpapi_files":
       results = await searchSerpApiFiles(config, generatedQuery);
       break;
     case "serpapi_news":
-      results = await searchSerpApiNews(generatedQuery);
+      results = await searchSerpApiNews(config, generatedQuery);
       break;
     default:
       results = [];
@@ -94,8 +95,9 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 
 async function searchGoogleNewsRss(
   query: string,
+  geography: string,
 ): Promise<SearchResultItem[]> {
-  const url = buildGoogleNewsRssUrl(query);
+  const url = buildGoogleNewsRssUrl(query, geography);
   let resp: Response;
   try {
     resp = await fetchWithTimeout(url);
@@ -166,12 +168,13 @@ async function searchSerpApiFiles(
   config: SearchConfig,
   query: string,
 ): Promise<SearchResultItem[]> {
+  const geo = resolveGeography(config.geography);
   const params = new URLSearchParams({
     engine: "google",
     q: query,
     num: String(Math.min(Math.max(config.maxResults, 1), 50)),
-    hl: "en",
-    gl: "us",
+    hl: geo.serpApi.hl,
+    gl: geo.serpApi.gl,
   });
   const data = await serpApiRequest(params);
   const organic: any[] = Array.isArray(data.organic_results)
@@ -199,12 +202,16 @@ async function searchSerpApiFiles(
   return results;
 }
 
-async function searchSerpApiNews(query: string): Promise<SearchResultItem[]> {
+async function searchSerpApiNews(
+  config: SearchConfig,
+  query: string,
+): Promise<SearchResultItem[]> {
+  const geo = resolveGeography(config.geography);
   const params = new URLSearchParams({
     engine: "google_news",
     q: query,
-    hl: "en",
-    gl: "us",
+    hl: geo.serpApi.hl,
+    gl: geo.serpApi.gl,
   });
   const data = await serpApiRequest(params);
   const news: any[] = Array.isArray(data.news_results) ? data.news_results : [];

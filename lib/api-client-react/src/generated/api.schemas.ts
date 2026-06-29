@@ -48,6 +48,8 @@ export interface SearchInput {
   /** @minLength 1 */
   indicator: string;
   /** @minLength 1 */
+  geography: string;
+  /** @minLength 1 */
   searchTerms: string;
   method: SearchMethod;
   /** @nullable */
@@ -112,6 +114,7 @@ export interface DownloadRecord {
 export interface SearchHistoryEntry {
   id: string;
   indicator: string;
+  geography: string;
   searchTerms: string;
   method: SearchMethod;
   /** @nullable */

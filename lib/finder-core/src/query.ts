@@ -1,5 +1,6 @@
 import type { FileType, SearchConfig } from "./types";
 import { isDocumentMethod } from "./types";
+import { resolveGeography } from "./geography";
 
 const FILE_EXTENSIONS: Record<FileType, readonly string[]> = {
   pdf: ["pdf"],
@@ -33,22 +34,42 @@ export function wrapTerms(terms: string): string {
   return trimmed;
 }
 
-/** `site:domain filetype:pdf ("CPI" OR "Consumer Price Index") after:... before:...` */
+/** Quote a phrase containing whitespace so it is matched as a unit. */
+function quotePhrase(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed;
+  return /\s/.test(trimmed) ? `"${trimmed}"` : trimmed;
+}
+
+/**
+ * The free-text terms plus, when no country-specific source domain is selected,
+ * the geography phrase (e.g. `"United States"`). When a source domain IS chosen
+ * the domain already establishes geography, so the phrase is omitted.
+ */
+function buildTermSegment(config: SearchConfig): string {
+  const terms = wrapTerms(config.searchTerms);
+  if (config.sourceDomain) return terms;
+  const geoTerm = quotePhrase(resolveGeography(config.geography).queryTerm);
+  return [terms, geoTerm].filter(Boolean).join(" ");
+}
+
+/** `site:domain filetype:pdf ("CPI" OR "Consumer Price Index") "United States" after:... before:...` */
 export function buildFileSearchQuery(config: SearchConfig): string {
   const parts: string[] = [];
   if (config.sourceDomain) parts.push(`site:${config.sourceDomain}`);
   if (config.fileType) parts.push(`filetype:${config.fileType}`);
-  const terms = wrapTerms(config.searchTerms);
+  const terms = buildTermSegment(config);
   if (terms) parts.push(terms);
   if (config.dateFrom) parts.push(`after:${config.dateFrom}`);
   if (config.dateTo) parts.push(`before:${config.dateTo}`);
   return parts.join(" ").trim();
 }
 
-/** News/article query: terms, optional site scope, optional date filters. */
+/** News/article query: terms (+ geography), optional site scope, optional date filters. */
 export function buildNewsQuery(config: SearchConfig): string {
   const parts: string[] = [];
-  const terms = wrapTerms(config.searchTerms);
+  const terms = buildTermSegment(config);
   if (terms) parts.push(terms);
   if (config.sourceDomain) parts.push(`site:${config.sourceDomain}`);
   if (config.dateFrom) parts.push(`after:${config.dateFrom}`);
@@ -63,12 +84,13 @@ export function buildSearchQuery(config: SearchConfig): string {
     : buildNewsQuery(config);
 }
 
-export function buildGoogleNewsRssUrl(query: string): string {
+export function buildGoogleNewsRssUrl(query: string, geography: string): string {
+  const geo = resolveGeography(geography);
   const params = new URLSearchParams({
     q: query,
-    hl: "en-US",
-    gl: "US",
-    ceid: "US:en",
+    hl: geo.googleNews.hl,
+    gl: geo.googleNews.gl,
+    ceid: geo.googleNews.ceid,
   });
   return `https://news.google.com/rss/search?${params.toString()}`;
 }

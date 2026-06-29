@@ -30,12 +30,14 @@ export const GetConfigResponse = zod.object({
  */
 
 
+
 export const runSearchBodyMaxResultsMax = 50;
 
 
 
 export const RunSearchBody = zod.object({
   "indicator": zod.string().min(1),
+  "geography": zod.string().min(1),
   "searchTerms": zod.string().min(1),
   "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),
   "source": zod.string().nullish(),
@@ -98,6 +100,7 @@ export const DownloadDocumentResponse = zod.object({
 export const ListSearchHistoryResponseItem = zod.object({
   "id": zod.string(),
   "indicator": zod.string(),
+  "geography": zod.string(),
   "searchTerms": zod.string(),
   "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),
   "source": zod.string().nullable(),

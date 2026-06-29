@@ -3,6 +3,7 @@ import { pgTable, uuid, text, integer, timestamp } from "drizzle-orm/pg-core";
 export const searchHistoryTable = pgTable("search_history", {
   id: uuid("id").primaryKey().defaultRandom(),
   indicator: text("indicator").notNull(),
+  geography: text("geography").notNull().default("us"),
   searchTerms: text("search_terms").notNull(),
   method: text("method").notNull(),
   source: text("source"),

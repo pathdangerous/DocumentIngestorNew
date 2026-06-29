@@ -17,13 +17,17 @@ import {
   SEARCH_METHODS,
   FILE_TYPES,
   MAX_RESULTS_OPTIONS,
+  GEOGRAPHIES,
+  DEFAULT_GEOGRAPHY,
   getIndicator,
   getSource,
+  geographyLabel,
   normalizeDomain,
   buildSearchQuery,
   buildGoogleNewsRssUrl,
   isDocumentMethod,
   methodRequiresApiKey,
+  methodLabel,
   type SearchMethod,
   type FileType,
   type SearchConfig,
@@ -94,6 +98,7 @@ export default function FinderPage() {
     getIndicator("cpi")?.defaultTerms ?? "",
   );
   const [method, setMethod] = useState<SearchMethod>("serpapi_files");
+  const [geography, setGeography] = useState<string>(DEFAULT_GEOGRAPHY);
   const [sourceValue, setSourceValue] = useState(ANY);
   const [customDomain, setCustomDomain] = useState("");
   const [fileType, setFileType] = useState<FileType | typeof ANY>("pdf");
@@ -101,6 +106,10 @@ export default function FinderPage() {
   const [dateTo, setDateTo] = useState("");
   const [maxResults, setMaxResults] = useState(10);
   const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
+  const [searchSummary, setSearchSummary] = useState<{
+    geography: string;
+    method: SearchMethod;
+  } | null>(null);
 
   // If SerpAPI is unavailable, never leave a key-gated method selected.
   useEffect(() => {
@@ -138,6 +147,7 @@ export default function FinderPage() {
       dateTo: dateTo || null,
       maxResults,
       method,
+      geography,
     }),
     [
       indicatorLabel,
@@ -148,13 +158,14 @@ export default function FinderPage() {
       dateTo,
       maxResults,
       method,
+      geography,
     ],
   );
 
   const generatedQuery = buildSearchQuery(config);
   const previewUrl =
     method === "google_news_rss" && generatedQuery
-      ? buildGoogleNewsRssUrl(generatedQuery)
+      ? buildGoogleNewsRssUrl(generatedQuery, geography)
       : null;
 
   const runSearch = useRunSearch();
@@ -184,10 +195,12 @@ export default function FinderPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSubmit) return;
+    setSearchSummary({ geography, method });
     runSearch.mutate(
       {
         data: {
           indicator: indicatorLabel || searchTerms.trim().slice(0, 80),
+          geography,
           searchTerms: searchTerms.trim(),
           method,
           source: sourceDomain,
@@ -366,6 +379,26 @@ export default function FinderPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Geography</Label>
+                <Select value={geography} onValueChange={setGeography}>
+                  <SelectTrigger>
+                    <SelectValue>{geographyLabel(geography)}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GEOGRAPHIES.map((g) => (
+                      <SelectItem key={g.value} value={g.value}>
+                        {g.displayName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  The current prototype supports US economic indicators and
+                  sources only.
+                </p>
               </div>
 
               {isCustomIndicator && (
@@ -564,6 +597,22 @@ export default function FinderPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {searchSummary && (
+              <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 rounded-md border bg-muted/40 p-3 text-sm">
+                <span>
+                  <span className="text-muted-foreground">Geography:</span>{" "}
+                  <span className="font-medium">
+                    {geographyLabel(searchSummary.geography)}
+                  </span>
+                </span>
+                <span>
+                  <span className="text-muted-foreground">Method:</span>{" "}
+                  <span className="font-medium">
+                    {methodLabel(searchSummary.method)}
+                  </span>
+                </span>
+              </div>
+            )}
             {runSearch.isPending ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> Searching…
@@ -639,8 +688,19 @@ export default function FinderPage() {
                       <code className="block break-words font-mono text-xs text-muted-foreground">
                         {h.generatedQuery}
                       </code>
-                      <div className="flex flex-wrap gap-2 pt-0.5 text-xs text-muted-foreground">
-                        <Badge variant="outline">{h.method}</Badge>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground">
+                        <Badge variant="outline">
+                          {methodLabel(h.method)}
+                        </Badge>
+                        <Badge variant="secondary">
+                          {geographyLabel(h.geography)}
+                        </Badge>
+                        {h.source && <span className="font-mono">{h.source}</span>}
+                        {h.fileType && (
+                          <Badge variant="outline" className="uppercase">
+                            {h.fileType}
+                          </Badge>
+                        )}
                         <span>{h.resultCount} results</span>
                       </div>
                     </div>

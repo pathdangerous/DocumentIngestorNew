@@ -10,6 +10,7 @@ import type { SearchMethod } from './searchMethod';
 export interface SearchHistoryEntry {
   id: string;
   indicator: string;
+  geography: string;
   searchTerms: string;
   method: SearchMethod;
   /** @nullable */

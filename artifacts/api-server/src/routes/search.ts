@@ -1,7 +1,11 @@
 import { Router, type IRouter } from "express";
 import { db, searchHistoryTable } from "@workspace/db";
 import { RunSearchBody, RunSearchResponse } from "@workspace/api-zod";
-import { type SearchConfig, methodRequiresApiKey } from "@workspace/finder-core";
+import {
+  type SearchConfig,
+  methodRequiresApiKey,
+  getGeography,
+} from "@workspace/finder-core";
 import { executeSearch, SearchError } from "../lib/search";
 import { asyncHandler } from "../lib/http";
 
@@ -25,6 +29,13 @@ router.post(
       return;
     }
 
+    if (!getGeography(body.geography)) {
+      res.status(400).json({
+        error: `Unsupported geography: ${body.geography}.`,
+      });
+      return;
+    }
+
     const config: SearchConfig = {
       indicatorLabel: body.indicator,
       searchTerms: body.searchTerms,
@@ -34,6 +45,7 @@ router.post(
       dateTo: body.dateTo ?? null,
       maxResults: body.maxResults,
       method: body.method,
+      geography: body.geography,
     };
 
     let execution;
@@ -52,6 +64,7 @@ router.post(
       .insert(searchHistoryTable)
       .values({
         indicator: body.indicator,
+        geography: body.geography,
         searchTerms: body.searchTerms,
         method: body.method,
         source: body.source ?? null,

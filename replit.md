@@ -14,6 +14,14 @@ A small, focused tool for discovering and securely downloading US macroeconomic 
 - Required env: `DATABASE_URL` (Postgres)
 - Optional env: `SERPAPI_KEY` — enables the two SerpAPI search methods. Without it, only Google News RSS works.
 
+## Geography
+
+Searches are localized by a Geography field (dropdown directly below the Indicator). The prototype ships only "United States" but is built to add countries later: each geography is a reusable `GeographyDef` in `lib/finder-core/src/geography.ts` (displayName, countryCode, gl, Google News `hl`/`gl`/`ceid`, SerpAPI `hl`/`gl`, defaultLanguage, `queryTerm`, trustedSources). To add a country, append a `GeographyDef` to `GEOGRAPHIES` — no query/search logic changes. Do not add other countries to the dropdown unless asked.
+
+- The selected geography drives per-method locale params (RSS `hl=en-US,gl=US,ceid=US:en`; SerpAPI files & news `gl=us,hl=en`).
+- Query generation injects the quoted geography term (e.g. `"United States"`) ONLY when no specific source domain is selected ("Any trusted source"); a chosen institutional domain already implies geography, so the term is omitted. Preview == execution still holds.
+- The geography CODE (e.g. `"us"`) is stored in `search_history`; the UI resolves it to the display name via `geographyLabel()`. The server rejects unknown geography codes (400).
+
 ## Search methods
 
 Three explicit methods, no automatic fallback between them. The live query preview shown in the UI matches exactly what the server executes.
