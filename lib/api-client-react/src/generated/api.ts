@@ -27,7 +27,9 @@ import type {
   HealthStatus,
   SearchHistoryEntry,
   SearchInput,
-  SearchResponse
+  SearchResponse,
+  SingleSearchInput,
+  SingleSearchResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -220,16 +222,16 @@ export const getRunSearchUrl = () => {
 }
 
 /**
- * @summary Execute a document/news search and record it in history
+ * @summary Execute a legacy single-indicator search
  */
-export const runSearch = async (searchInput: SearchInput, options?: RequestInit): Promise<SearchResponse> => {
+export const runSearch = async (singleSearchInput: SingleSearchInput, options?: RequestInit): Promise<SingleSearchResponse> => {
 
-  return customFetch<SearchResponse>(getRunSearchUrl(),
+  return customFetch<SingleSearchResponse>(getRunSearchUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(searchInput)
+    body: JSON.stringify(singleSearchInput)
   }
 );}
 
@@ -237,8 +239,8 @@ export const runSearch = async (searchInput: SearchInput, options?: RequestInit)
 
 
 export const getRunSearchMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SearchInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SingleSearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SingleSearchInput>}, TContext> => {
 
 const mutationKey = ['runSearch'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -250,7 +252,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSearch>>, {data: BodyType<SearchInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runSearch>>, {data: BodyType<SingleSearchInput>}> = (props) => {
           const {data} = props ?? {};
 
           return  runSearch(data,requestOptions)
@@ -264,21 +266,91 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RunSearchMutationResult = NonNullable<Awaited<ReturnType<typeof runSearch>>>
-    export type RunSearchMutationBody = BodyType<SearchInput>
+    export type RunSearchMutationBody = BodyType<SingleSearchInput>
     export type RunSearchMutationError = ErrorType<ErrorResponse>
 
     /**
- * @summary Execute a document/news search and record it in history
+ * @summary Execute a legacy single-indicator search
  */
 export const useRunSearch = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runSearch>>, TError,{data: BodyType<SingleSearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof runSearch>>,
+        TError,
+        {data: BodyType<SingleSearchInput>},
+        TContext
+      > => {
+      return useMutation(getRunSearchMutationOptions(options));
+    }
+
+export const getRunBatchSearchUrl = () => {
+
+
+
+
+  return `/api/search/batch`
+}
+
+/**
+ * @summary Execute one or more indicator searches and record batch history
+ */
+export const runBatchSearch = async (searchInput: SearchInput, options?: RequestInit): Promise<SearchResponse> => {
+
+  return customFetch<SearchResponse>(getRunBatchSearchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(searchInput)
+  }
+);}
+
+
+
+
+export const getRunBatchSearchMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBatchSearch>>, TError,{data: BodyType<SearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runBatchSearch>>, TError,{data: BodyType<SearchInput>}, TContext> => {
+
+const mutationKey = ['runBatchSearch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBatchSearch>>, {data: BodyType<SearchInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  runBatchSearch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunBatchSearchMutationResult = NonNullable<Awaited<ReturnType<typeof runBatchSearch>>>
+    export type RunBatchSearchMutationBody = BodyType<SearchInput>
+    export type RunBatchSearchMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Execute one or more indicator searches and record batch history
+ */
+export const useRunBatchSearch = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBatchSearch>>, TError,{data: BodyType<SearchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runBatchSearch>>,
         TError,
         {data: BodyType<SearchInput>},
         TContext
       > => {
-      return useMutation(getRunSearchMutationOptions(options));
+      return useMutation(getRunBatchSearchMutationOptions(options));
     }
 
 export const getDownloadDocumentUrl = () => {

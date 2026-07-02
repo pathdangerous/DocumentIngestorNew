@@ -5,6 +5,7 @@ import {
   type SearchMethod,
   buildSearchQuery,
   buildGoogleNewsRssUrl,
+  contextValues,
   detectFileType,
   getHostname,
   isTrustedHostname,
@@ -41,7 +42,7 @@ export async function executeSearch(
 
   switch (config.method) {
     case "google_news_rss":
-      results = await searchGoogleNewsRss(generatedQuery, config.geography);
+      results = await searchGoogleNewsRss(config, generatedQuery);
       break;
     case "serpapi_files":
       results = await searchSerpApiFiles(config, generatedQuery);
@@ -57,6 +58,10 @@ export async function executeSearch(
 }
 
 function buildResult(args: {
+  indicatorId: string;
+  indicatorName: string;
+  query: string;
+  contextUsed: string[];
   title: string;
   source: string;
   url: string;
@@ -67,6 +72,10 @@ function buildResult(args: {
   const host = getHostname(args.url) ?? "";
   const fileType = detectFileType(args.url);
   return {
+    indicatorId: args.indicatorId,
+    indicatorName: args.indicatorName,
+    query: args.query,
+    contextUsed: args.contextUsed,
     title: args.title.trim() || "(untitled)",
     source: args.source.trim() || host || "Unknown",
     domain: host,
@@ -94,10 +103,10 @@ async function fetchWithTimeout(url: string): Promise<Response> {
 }
 
 async function searchGoogleNewsRss(
+  config: SearchConfig,
   query: string,
-  geography: string,
 ): Promise<SearchResultItem[]> {
-  const url = buildGoogleNewsRssUrl(query, geography);
+  const url = buildGoogleNewsRssUrl(query, config.geography);
   let resp: Response;
   try {
     resp = await fetchWithTimeout(url);
@@ -128,6 +137,10 @@ async function searchGoogleNewsRss(
     const snippet = description.replace(/<[^>]*>/g, "").trim().slice(0, 320);
     const pubDate = item?.pubDate ? new Date(String(item.pubDate)) : null;
     return buildResult({
+      indicatorId: config.indicatorId,
+      indicatorName: config.indicatorLabel,
+      query,
+      contextUsed: contextValues(config),
       title,
       source,
       url: String(item?.link ?? ""),
@@ -139,6 +152,13 @@ async function searchGoogleNewsRss(
   });
 }
 
+const SERPAPI_RETRY_ATTEMPTS = 2;
+const SERPAPI_RETRY_DELAY_MS = 1000;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function serpApiRequest(params: URLSearchParams): Promise<any> {
   const key = process.env["SERPAPI_KEY"];
   if (!key) {
@@ -148,20 +168,39 @@ async function serpApiRequest(params: URLSearchParams): Promise<any> {
     );
   }
   params.set("api_key", key);
-  let resp: Response;
-  try {
-    resp = await fetchWithTimeout(`https://serpapi.com/search.json?${params.toString()}`);
-  } catch {
-    throw new SearchError("Could not reach SerpAPI. Please try again.");
+
+  let lastError: unknown;
+  const requestUrl = `https://serpapi.com/search.json?${params.toString()}`;
+
+  for (let attempt = 0; attempt <= SERPAPI_RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      const resp = await fetchWithTimeout(requestUrl);
+      const data: any = await resp.json().catch(() => null);
+      if (!resp.ok || (data && data.error)) {
+        const message =
+          (data && typeof data.error === "string" && data.error) ||
+          `SerpAPI returned status ${resp.status}.`;
+        throw new SearchError(message, resp.ok ? 502 : resp.status);
+      }
+      return data ?? {};
+    } catch (err) {
+      lastError = err;
+      if (attempt < SERPAPI_RETRY_ATTEMPTS) {
+        await delay(SERPAPI_RETRY_DELAY_MS * (attempt + 1));
+        continue;
+      }
+      if (err instanceof SearchError) {
+        throw err;
+      }
+      throw new SearchError(
+        "Could not reach SerpAPI after multiple attempts. Please check your network and try again.",
+      );
+    }
   }
-  const data: any = await resp.json().catch(() => null);
-  if (!resp.ok || (data && data.error)) {
-    const message =
-      (data && typeof data.error === "string" && data.error) ||
-      `SerpAPI returned status ${resp.status}.`;
-    throw new SearchError(message);
-  }
-  return data ?? {};
+
+  throw new SearchError(
+    "Could not reach SerpAPI after multiple attempts. Please check your network and try again.",
+  );
 }
 
 async function searchSerpApiFiles(
@@ -185,6 +224,10 @@ async function searchSerpApiFiles(
     .filter((r: any) => typeof r?.link === "string" && r.link)
     .map((r: any) =>
       buildResult({
+        indicatorId: config.indicatorId,
+        indicatorName: config.indicatorLabel,
+        query,
+        contextUsed: contextValues(config),
         title: String(r.title ?? ""),
         source: String(r.source ?? r.displayed_link ?? ""),
         url: String(r.link),
@@ -224,6 +267,10 @@ async function searchSerpApiNews(
           ? String(r.source.name ?? r.source.title ?? "")
           : String(r?.source ?? "");
       return buildResult({
+        indicatorId: config.indicatorId,
+        indicatorName: config.indicatorLabel,
+        query,
+        contextUsed: contextValues(config),
         title: String(r.title ?? ""),
         source,
         url: String(r.link),

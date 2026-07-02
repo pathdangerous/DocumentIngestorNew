@@ -6,26 +6,42 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FileType } from './fileType';
-import type { SearchMethod } from './searchMethod';
+import type { SearchInputMethod } from './searchInputMethod';
 
 export interface SearchInput {
+  /** @nullable */
+  batchId?: string | null;
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  indicatorIds: string[];
+  /**
+     * @nullable
+     * @items.minLength 1
+     */
+  selectedIndicatorIds?: string[] | null;
+  selectAllUsed?: boolean;
   /** @minLength 1 */
-  indicator: string;
-  /** @minLength 1 */
-  geography: string;
-  /** @minLength 1 */
-  searchTerms: string;
-  method: SearchMethod;
+  geography?: string;
+  method: typeof SearchInputMethod[keyof typeof SearchInputMethod];
   /** @nullable */
   source?: string | null;
-  fileType?: FileType | null;
+  fileType?: FileType | 'any' | null;
   /** @nullable */
   dateFrom?: string | null;
   /** @nullable */
   dateTo?: string | null;
+  context?: string[];
+  customContext?: string[];
   /**
      * @minimum 1
      * @maximum 50
      */
-  maxResults: number;
+  maxResultsPerIndicator?: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  batchTotal?: number | null;
 }

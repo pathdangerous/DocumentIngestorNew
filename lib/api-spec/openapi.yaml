@@ -45,7 +45,38 @@ paths:
     post:
       operationId: runSearch
       tags: [search]
-      summary: Execute a document/news search and record it in history
+      summary: Execute a legacy single-indicator search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SingleSearchInput"
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SingleSearchResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /search/batch:
+    post:
+      operationId: runBatchSearch
+      tags: [search]
+      summary: Execute one or more indicator searches and record batch history
       requestBody:
         required: true
         content:
@@ -54,7 +85,7 @@ paths:
               $ref: "#/components/schemas/SearchInput"
       responses:
         "200":
-          description: Search results
+          description: Batch search results
           content:
             application/json:
               schema:
@@ -178,7 +209,11 @@ components:
       type: string
       enum: [pdf, xlsx, csv, docx]
 
-    SearchInput:
+    SearchStatus:
+      type: string
+      enum: [pending, completed, failed, cancelled, partial, partially_completed]
+
+    SingleSearchInput:
       type: object
       required: [indicator, geography, searchTerms, method, maxResults]
       properties:
@@ -192,12 +227,17 @@ components:
           type: string
           minLength: 1
         method:
-          $ref: "#/components/schemas/SearchMethod"
+          oneOf:
+            - $ref: "#/components/schemas/SearchMethod"
+            - type: string
+              enum: [google_file_serpapi]
         source:
           type: ["string", "null"]
         fileType:
           oneOf:
             - $ref: "#/components/schemas/FileType"
+            - type: string
+              enum: [any]
             - type: "null"
         dateFrom:
           type: ["string", "null"]
@@ -208,10 +248,95 @@ components:
           minimum: 1
           maximum: 50
 
+    SingleSearchResponse:
+      type: object
+      required: [searchId, generatedQuery, method, results]
+      properties:
+        searchId:
+          type: string
+        generatedQuery:
+          type: string
+        method:
+          $ref: "#/components/schemas/SearchMethod"
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchResultDoc"
+
+    SearchInput:
+      type: object
+      required: [indicatorIds, method]
+      properties:
+        batchId:
+          type: ["string", "null"]
+        indicatorIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+        selectedIndicatorIds:
+          type: ["array", "null"]
+          items:
+            type: string
+            minLength: 1
+        selectAllUsed:
+          type: boolean
+          default: false
+        geography:
+          type: string
+          minLength: 1
+          default: us
+        method:
+          oneOf:
+            - $ref: "#/components/schemas/SearchMethod"
+            - type: string
+              enum: [google_file_serpapi]
+        source:
+          type: ["string", "null"]
+        fileType:
+          oneOf:
+            - $ref: "#/components/schemas/FileType"
+            - type: string
+              enum: [any]
+            - type: "null"
+        dateFrom:
+          type: ["string", "null"]
+        dateTo:
+          type: ["string", "null"]
+        context:
+          type: array
+          default: []
+          items:
+            type: string
+        customContext:
+          type: array
+          default: []
+          items:
+            type: string
+        maxResultsPerIndicator:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+        batchTotal:
+          type: ["integer", "null"]
+          minimum: 1
+
     SearchResultDoc:
       type: object
-      required: [title, source, domain, url, publicationDate, snippet, fileType, trusted, isDocument, method]
+      required: [indicatorId, indicatorName, query, contextUsed, title, source, domain, url, publicationDate, snippet, fileType, trusted, isDocument, method]
       properties:
+        indicatorId:
+          type: string
+        indicatorName:
+          type: string
+        query:
+          type: string
+        contextUsed:
+          type: array
+          items:
+            type: string
         title:
           type: string
         source:
@@ -237,18 +362,46 @@ components:
 
     SearchResponse:
       type: object
-      required: [searchId, generatedQuery, method, results]
+      required: [batchId, status, summary, indicatorResults]
       properties:
-        searchId:
+        batchId:
           type: string
-        generatedQuery:
-          type: string
-        method:
-          $ref: "#/components/schemas/SearchMethod"
-        results:
+        status:
+          $ref: "#/components/schemas/SearchStatus"
+        summary:
+          type: object
+          required: [totalIndicators, completed, failed, totalResults, estimatedCredits]
+          properties:
+            totalIndicators:
+              type: integer
+            completed:
+              type: integer
+            failed:
+              type: integer
+            totalResults:
+              type: integer
+            estimatedCredits:
+              type: integer
+        indicatorResults:
           type: array
           items:
-            $ref: "#/components/schemas/SearchResultDoc"
+            type: object
+            required: [indicatorId, indicatorName, query, status, results]
+            properties:
+              indicatorId:
+                type: string
+              indicatorName:
+                type: string
+              query:
+                type: string
+              status:
+                $ref: "#/components/schemas/SearchStatus"
+              error:
+                type: ["string", "null"]
+              results:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchResultDoc"
 
     DownloadInput:
       type: object
@@ -300,6 +453,10 @@ components:
       properties:
         id:
           type: string
+        batchId:
+          type: ["string", "null"]
+        indicatorId:
+          type: ["string", "null"]
         indicator:
           type: string
         geography:
@@ -320,6 +477,34 @@ components:
           type: integer
         generatedQuery:
           type: string
+        selectedIndicators:
+          type: ["array", "null"]
+          items:
+            type: string
+        selectAllUsed:
+          type: boolean
+        context:
+          type: ["array", "null"]
+          items:
+            type: string
+        customContext:
+          type: ["array", "null"]
+          items:
+            type: string
+        generatedQueries:
+          type: ["object", "null"]
+          additionalProperties:
+            type: string
+        totalRequests:
+          type: integer
+        completedRequests:
+          type: integer
+        failedRequests:
+          type: integer
+        status:
+          $ref: "#/components/schemas/SearchStatus"
+        error:
+          type: ["string", "null"]
         resultCount:
           type: integer
         createdAt:

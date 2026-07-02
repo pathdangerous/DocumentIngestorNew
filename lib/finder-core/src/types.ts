@@ -3,10 +3,13 @@ export type SearchMethod = "google_news_rss" | "serpapi_files" | "serpapi_news";
 export type FileType = "pdf" | "xlsx" | "csv" | "docx";
 
 export interface SearchConfig {
-  /** Human-readable indicator label (resolved or custom free text). */
+  indicatorId: string;
   indicatorLabel: string;
-  /** Boolean search string, e.g. `"Consumer Price Index" OR "CPI"`. */
-  searchTerms: string;
+  indicatorTerms: readonly string[];
+  /** Legacy boolean search string, used only by the single-search endpoint. */
+  rawSearchTerms?: string;
+  context: readonly string[];
+  customContext: readonly string[];
   /** Canonical domain to scope the search to, or null for any source. */
   sourceDomain: string | null;
   /** Document file type filter (only meaningful for document search). */
@@ -22,6 +25,10 @@ export interface SearchConfig {
 }
 
 export interface SearchResultItem {
+  indicatorId: string;
+  indicatorName: string;
+  query: string;
+  contextUsed: string[];
   title: string;
   source: string;
   domain: string;

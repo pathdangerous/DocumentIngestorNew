@@ -1,6 +1,7 @@
 import type { FileType, SearchConfig } from "./types";
 import { isDocumentMethod } from "./types";
 import { resolveGeography } from "./geography";
+import { uniqueContextValues } from "./context";
 
 const FILE_EXTENSIONS: Record<FileType, readonly string[]> = {
   pdf: ["pdf"],
@@ -23,7 +24,25 @@ export function detectFileType(url: string): FileType | null {
   return null;
 }
 
-/** Wrap multi-term boolean strings in parentheses; leave single phrases as-is. */
+function escapeQueryPhrase(value: string): string {
+  return value.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+/** Quote every indicator/context phrase so generated boolean syntax is stable. */
+export function quotePhrase(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return `"${escapeQueryPhrase(trimmed)}"`;
+}
+
+export function buildOrClause(values: readonly string[]): string {
+  const quoted = uniqueContextValues(values).map(quotePhrase).filter(Boolean);
+  if (quoted.length === 0) return "";
+  if (quoted.length === 1) return quoted[0] ?? "";
+  return `(${quoted.join(" OR ")})`;
+}
+
+/** Wrap legacy boolean strings in parentheses; leave single phrases as-is. */
 export function wrapTerms(terms: string): string {
   const trimmed = terms.trim();
   if (!trimmed) return "";
@@ -34,12 +53,8 @@ export function wrapTerms(terms: string): string {
   return trimmed;
 }
 
-/** Quote a phrase containing whitespace so it is matched as a unit. */
-function quotePhrase(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed;
-  return /\s/.test(trimmed) ? `"${trimmed}"` : trimmed;
+export function contextValues(config: SearchConfig): string[] {
+  return uniqueContextValues([...config.context, ...config.customContext]);
 }
 
 /**
@@ -48,10 +63,16 @@ function quotePhrase(value: string): string {
  * the domain already establishes geography, so the phrase is omitted.
  */
 function buildTermSegment(config: SearchConfig): string {
-  const terms = wrapTerms(config.searchTerms);
+  const terms = config.rawSearchTerms
+    ? wrapTerms(config.rawSearchTerms)
+    : buildOrClause(config.indicatorTerms);
   if (config.sourceDomain) return terms;
   const geoTerm = quotePhrase(resolveGeography(config.geography).queryTerm);
   return [terms, geoTerm].filter(Boolean).join(" ");
+}
+
+function buildContextSegment(config: SearchConfig): string {
+  return buildOrClause(contextValues(config));
 }
 
 /** `site:domain filetype:pdf ("CPI" OR "Consumer Price Index") "United States" after:... before:...` */
@@ -61,6 +82,8 @@ export function buildFileSearchQuery(config: SearchConfig): string {
   if (config.fileType) parts.push(`filetype:${config.fileType}`);
   const terms = buildTermSegment(config);
   if (terms) parts.push(terms);
+  const context = buildContextSegment(config);
+  if (context) parts.push(context);
   if (config.dateFrom) parts.push(`after:${config.dateFrom}`);
   if (config.dateTo) parts.push(`before:${config.dateTo}`);
   return parts.join(" ").trim();
@@ -71,6 +94,8 @@ export function buildNewsQuery(config: SearchConfig): string {
   const parts: string[] = [];
   const terms = buildTermSegment(config);
   if (terms) parts.push(terms);
+  const context = buildContextSegment(config);
+  if (context) parts.push(context);
   if (config.sourceDomain) parts.push(`site:${config.sourceDomain}`);
   if (config.dateFrom) parts.push(`after:${config.dateFrom}`);
   if (config.dateTo) parts.push(`before:${config.dateTo}`);

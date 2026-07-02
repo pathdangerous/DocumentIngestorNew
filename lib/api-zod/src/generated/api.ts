@@ -26,7 +26,7 @@ export const GetConfigResponse = zod.object({
 
 
 /**
- * @summary Execute a document/news search and record it in history
+ * @summary Execute a legacy single-indicator search
  */
 
 
@@ -39,12 +39,12 @@ export const RunSearchBody = zod.object({
   "indicator": zod.string().min(1),
   "geography": zod.string().min(1),
   "searchTerms": zod.string().min(1),
-  "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),
+  "method": zod.union([zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),zod.enum(['google_file_serpapi'])]),
   "source": zod.string().nullish(),
-  "fileType": zod.union([zod.enum(['pdf', 'xlsx', 'csv', 'docx']),zod.null()]).optional(),
+  "fileType": zod.union([zod.enum(['pdf', 'xlsx', 'csv', 'docx']),zod.enum(['any']),zod.null()]).optional(),
   "dateFrom": zod.string().nullish(),
   "dateTo": zod.string().nullish(),
-  "maxResults": zod.number().min(1).max(runSearchBodyMaxResultsMax)
+  "maxResults": zod.coerce.number().min(1).max(runSearchBodyMaxResultsMax)
 })
 
 export const RunSearchResponse = zod.object({
@@ -52,6 +52,10 @@ export const RunSearchResponse = zod.object({
   "generatedQuery": zod.string(),
   "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),
   "results": zod.array(zod.object({
+  "indicatorId": zod.string(),
+  "indicatorName": zod.string(),
+  "query": zod.string(),
+  "contextUsed": zod.array(zod.string()),
   "title": zod.string(),
   "source": zod.string(),
   "domain": zod.string(),
@@ -62,6 +66,76 @@ export const RunSearchResponse = zod.object({
   "trusted": zod.boolean(),
   "isDocument": zod.boolean(),
   "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news'])
+}))
+})
+
+
+/**
+ * @summary Execute one or more indicator searches and record batch history
+ */
+
+
+
+export const runBatchSearchBodySelectAllUsedDefault = false;
+export const runBatchSearchBodyGeographyDefault = `us`;
+
+export const runBatchSearchBodyContextDefault = [];
+export const runBatchSearchBodyCustomContextDefault = [];
+export const runBatchSearchBodyMaxResultsPerIndicatorDefault = 10;
+export const runBatchSearchBodyMaxResultsPerIndicatorMax = 50;
+
+
+
+
+export const RunBatchSearchBody = zod.object({
+  "batchId": zod.string().nullish(),
+  "indicatorIds": zod.array(zod.string().min(1)).min(1),
+  "selectedIndicatorIds": zod.array(zod.string().min(1)).nullish(),
+  "selectAllUsed": zod.boolean().default(runBatchSearchBodySelectAllUsedDefault),
+  "geography": zod.string().min(1).default(runBatchSearchBodyGeographyDefault),
+  "method": zod.union([zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news']),zod.enum(['google_file_serpapi'])]),
+  "source": zod.string().nullish(),
+  "fileType": zod.union([zod.enum(['pdf', 'xlsx', 'csv', 'docx']),zod.enum(['any']),zod.null()]).optional(),
+  "dateFrom": zod.string().nullish(),
+  "dateTo": zod.string().nullish(),
+  "context": zod.array(zod.string()).default(runBatchSearchBodyContextDefault),
+  "customContext": zod.array(zod.string()).default(runBatchSearchBodyCustomContextDefault),
+  "maxResultsPerIndicator": zod.coerce.number().min(1).max(runBatchSearchBodyMaxResultsPerIndicatorMax).default(runBatchSearchBodyMaxResultsPerIndicatorDefault),
+  "batchTotal": zod.coerce.number().min(1).nullish()
+})
+
+export const RunBatchSearchResponse = zod.object({
+  "batchId": zod.string(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled', 'partial', 'partially_completed']),
+  "summary": zod.object({
+  "totalIndicators": zod.number(),
+  "completed": zod.number(),
+  "failed": zod.number(),
+  "totalResults": zod.number(),
+  "estimatedCredits": zod.number()
+}),
+  "indicatorResults": zod.array(zod.object({
+  "indicatorId": zod.string(),
+  "indicatorName": zod.string(),
+  "query": zod.string(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled', 'partial', 'partially_completed']),
+  "error": zod.string().nullish(),
+  "results": zod.array(zod.object({
+  "indicatorId": zod.string(),
+  "indicatorName": zod.string(),
+  "query": zod.string(),
+  "contextUsed": zod.array(zod.string()),
+  "title": zod.string(),
+  "source": zod.string(),
+  "domain": zod.string(),
+  "url": zod.string(),
+  "publicationDate": zod.string().nullable(),
+  "snippet": zod.string().nullable(),
+  "fileType": zod.union([zod.enum(['pdf', 'xlsx', 'csv', 'docx']),zod.null()]),
+  "trusted": zod.boolean(),
+  "isDocument": zod.boolean(),
+  "method": zod.enum(['google_news_rss', 'serpapi_files', 'serpapi_news'])
+}))
 }))
 })
 
@@ -99,6 +173,8 @@ export const DownloadDocumentResponse = zod.object({
  */
 export const ListSearchHistoryResponseItem = zod.object({
   "id": zod.string(),
+  "batchId": zod.string().nullish(),
+  "indicatorId": zod.string().nullish(),
   "indicator": zod.string(),
   "geography": zod.string(),
   "searchTerms": zod.string(),
@@ -109,6 +185,16 @@ export const ListSearchHistoryResponseItem = zod.object({
   "dateTo": zod.string().nullable(),
   "maxResults": zod.number(),
   "generatedQuery": zod.string(),
+  "selectedIndicators": zod.array(zod.string()).nullish(),
+  "selectAllUsed": zod.boolean().optional(),
+  "context": zod.array(zod.string()).nullish(),
+  "customContext": zod.array(zod.string()).nullish(),
+  "generatedQueries": zod.record(zod.string(), zod.string()).nullish(),
+  "totalRequests": zod.number().optional(),
+  "completedRequests": zod.number().optional(),
+  "failedRequests": zod.number().optional(),
+  "status": zod.enum(['pending', 'completed', 'failed', 'cancelled', 'partial', 'partially_completed']).optional(),
+  "error": zod.string().nullish(),
   "resultCount": zod.number(),
   "createdAt": zod.coerce.date()
 })

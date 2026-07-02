@@ -1,0 +1,87 @@
+# This project is a Node.js/TypeScript pnpm workspace.
+# No Python packages are required to run the application.
+# Do not run `pip install -r requirements.txt`.
+#
+# Required software
+# - Node.js 24.x
+# - Corepack, included with modern Node.js installs
+# - PostgreSQL 16+, local or remote
+# - Internet access for Google News RSS and SerpAPI requests
+#
+# Install required software on Windows PowerShell
+# winget install --id OpenJS.NodeJS.LTS -e
+# winget install --id PostgreSQL.PostgreSQL.16 -e
+# node --version
+# corepack --version
+#
+# If winget asks during PostgreSQL install, choose/record the postgres password.
+# If psql is not on PATH after install, use:
+# "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres
+#
+# Create a PostgreSQL database on Windows
+# psql -U postgres -c "CREATE USER document_ingestor WITH PASSWORD 'change_me';"
+# psql -U postgres -c "CREATE DATABASE document_ingestor OWNER document_ingestor;"
+#
+# Install required software on macOS with Homebrew
+# brew install node@24 postgresql@16
+# brew link node@24 --force --overwrite
+# brew services start postgresql@16
+# node --version
+# corepack --version
+#
+# Create a PostgreSQL database on macOS
+# createuser document_ingestor
+# createdb -O document_ingestor document_ingestor
+#
+# Install required software on Ubuntu/Debian
+# sudo apt-get update
+# sudo apt-get install -y ca-certificates curl gnupg postgresql-common
+# curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+# sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+# sudo apt-get install -y nodejs postgresql-16
+# sudo systemctl enable --now postgresql
+# node --version
+# corepack --version
+#
+# Create a PostgreSQL database on Ubuntu/Debian
+# sudo -u postgres psql -c "CREATE USER document_ingestor WITH PASSWORD 'change_me';"
+# sudo -u postgres psql -c "CREATE DATABASE document_ingestor OWNER document_ingestor;"
+#
+# Required environment variables
+# - DATABASE_URL=postgresql://USER:PASSWORD@HOST:PORT/DATABASE
+# - PORT=8787 for the API server
+#
+# Optional environment variables
+# - SERPAPI_KEY=your_serpapi_key
+#   Required only for Google File Search via SerpAPI and SerpAPI News Search.
+#
+# Install dependencies, all platforms
+# corepack prepare pnpm@11.9.0 --activate
+# corepack pnpm install --frozen-lockfile
+#
+# Initialize/update the database schema
+# corepack pnpm --filter @workspace/db run push
+#
+# Windows PowerShell API terminal
+# $env:DATABASE_URL="postgresql://document_ingestor:change_me@localhost:5432/document_ingestor"
+# $env:SERPAPI_KEY="your_serpapi_key"
+# $env:PORT="8787"
+# corepack pnpm --filter @workspace/api-server run dev
+#
+# Windows PowerShell frontend terminal
+# corepack pnpm --filter @workspace/macro-console run dev
+#
+# macOS/Linux API terminal
+# export DATABASE_URL="postgresql://document_ingestor:change_me@localhost:5432/document_ingestor"
+# export SERPAPI_KEY="your_serpapi_key"
+# export PORT="8787"
+# corepack pnpm --filter @workspace/api-server run dev
+#
+# macOS/Linux frontend terminal
+# corepack pnpm --filter @workspace/macro-console run dev
+#
+# App URL
+# http://localhost:5173
+#
+# API health check
+# http://localhost:8787/api/healthz

@@ -5,12 +5,13 @@
  * Economic Document Finder API
  * OpenAPI spec version: 0.1.0
  */
-import type { SearchMethod } from './searchMethod';
-import type { SearchResultDoc } from './searchResultDoc';
+import type { SearchResponseIndicatorResultsItem } from './searchResponseIndicatorResultsItem';
+import type { SearchResponseSummary } from './searchResponseSummary';
+import type { SearchStatus } from './searchStatus';
 
 export interface SearchResponse {
-  searchId: string;
-  generatedQuery: string;
-  method: SearchMethod;
-  results: SearchResultDoc[];
+  batchId: string;
+  status: SearchStatus;
+  summary: SearchResponseSummary;
+  indicatorResults: SearchResponseIndicatorResultsItem[];
 }

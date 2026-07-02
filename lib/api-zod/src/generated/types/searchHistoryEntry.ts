@@ -5,10 +5,16 @@
  * Economic Document Finder API
  * OpenAPI spec version: 0.1.0
  */
+import type { SearchHistoryEntryGeneratedQueries } from './searchHistoryEntryGeneratedQueries';
 import type { SearchMethod } from './searchMethod';
+import type { SearchStatus } from './searchStatus';
 
 export interface SearchHistoryEntry {
   id: string;
+  /** @nullable */
+  batchId?: string | null;
+  /** @nullable */
+  indicatorId?: string | null;
   indicator: string;
   geography: string;
   searchTerms: string;
@@ -23,6 +29,21 @@ export interface SearchHistoryEntry {
   dateTo: string | null;
   maxResults: number;
   generatedQuery: string;
+  /** @nullable */
+  selectedIndicators?: string[] | null;
+  selectAllUsed?: boolean;
+  /** @nullable */
+  context?: string[] | null;
+  /** @nullable */
+  customContext?: string[] | null;
+  /** @nullable */
+  generatedQueries?: SearchHistoryEntryGeneratedQueries;
+  totalRequests?: number;
+  completedRequests?: number;
+  failedRequests?: number;
+  status?: SearchStatus;
+  /** @nullable */
+  error?: string | null;
   resultCount: number;
   createdAt: Date;
 }

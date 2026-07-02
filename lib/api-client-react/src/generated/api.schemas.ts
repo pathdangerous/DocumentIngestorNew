@@ -44,17 +44,31 @@ export const FileType = {
   docx: 'docx',
 } as const;
 
-export interface SearchInput {
+export type SearchStatus = typeof SearchStatus[keyof typeof SearchStatus];
+
+
+export const SearchStatus = {
+  pending: 'pending',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  partial: 'partial',
+  partially_completed: 'partially_completed',
+} as const;
+
+export const SingleSearchInputMethod = {...SearchMethod,  google_file_serpapi: 'google_file_serpapi',
+} as const
+export interface SingleSearchInput {
   /** @minLength 1 */
   indicator: string;
   /** @minLength 1 */
   geography: string;
   /** @minLength 1 */
   searchTerms: string;
-  method: SearchMethod;
+  method: typeof SingleSearchInputMethod[keyof typeof SingleSearchInputMethod];
   /** @nullable */
   source?: string | null;
-  fileType?: FileType | null;
+  fileType?: FileType | 'any' | null;
   /** @nullable */
   dateFrom?: string | null;
   /** @nullable */
@@ -67,6 +81,10 @@ export interface SearchInput {
 }
 
 export interface SearchResultDoc {
+  indicatorId: string;
+  indicatorName: string;
+  query: string;
+  contextUsed: string[];
   title: string;
   source: string;
   domain: string;
@@ -81,11 +99,76 @@ export interface SearchResultDoc {
   method: SearchMethod;
 }
 
-export interface SearchResponse {
+export interface SingleSearchResponse {
   searchId: string;
   generatedQuery: string;
   method: SearchMethod;
   results: SearchResultDoc[];
+}
+
+export const SearchInputMethod = {...SearchMethod,  google_file_serpapi: 'google_file_serpapi',
+} as const
+export interface SearchInput {
+  /** @nullable */
+  batchId?: string | null;
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  indicatorIds: string[];
+  /**
+     * @nullable
+     * @items.minLength 1
+     */
+  selectedIndicatorIds?: string[] | null;
+  selectAllUsed?: boolean;
+  /** @minLength 1 */
+  geography?: string;
+  method: typeof SearchInputMethod[keyof typeof SearchInputMethod];
+  /** @nullable */
+  source?: string | null;
+  fileType?: FileType | 'any' | null;
+  /** @nullable */
+  dateFrom?: string | null;
+  /** @nullable */
+  dateTo?: string | null;
+  context?: string[];
+  customContext?: string[];
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  maxResultsPerIndicator?: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  batchTotal?: number | null;
+}
+
+export type SearchResponseSummary = {
+  totalIndicators: number;
+  completed: number;
+  failed: number;
+  totalResults: number;
+  estimatedCredits: number;
+};
+
+export type SearchResponseIndicatorResultsItem = {
+  indicatorId: string;
+  indicatorName: string;
+  query: string;
+  status: SearchStatus;
+  /** @nullable */
+  error?: string | null;
+  results: SearchResultDoc[];
+};
+
+export interface SearchResponse {
+  batchId: string;
+  status: SearchStatus;
+  summary: SearchResponseSummary;
+  indicatorResults: SearchResponseIndicatorResultsItem[];
 }
 
 export interface DownloadInput {
@@ -111,8 +194,17 @@ export interface DownloadRecord {
   createdAt: string;
 }
 
+/**
+ * @nullable
+ */
+export type SearchHistoryEntryGeneratedQueries = {[key: string]: string} | null;
+
 export interface SearchHistoryEntry {
   id: string;
+  /** @nullable */
+  batchId?: string | null;
+  /** @nullable */
+  indicatorId?: string | null;
   indicator: string;
   geography: string;
   searchTerms: string;
@@ -127,6 +219,21 @@ export interface SearchHistoryEntry {
   dateTo: string | null;
   maxResults: number;
   generatedQuery: string;
+  /** @nullable */
+  selectedIndicators?: string[] | null;
+  selectAllUsed?: boolean;
+  /** @nullable */
+  context?: string[] | null;
+  /** @nullable */
+  customContext?: string[] | null;
+  /** @nullable */
+  generatedQueries?: SearchHistoryEntryGeneratedQueries;
+  totalRequests?: number;
+  completedRequests?: number;
+  failedRequests?: number;
+  status?: SearchStatus;
+  /** @nullable */
+  error?: string | null;
   resultCount: number;
   createdAt: string;
 }

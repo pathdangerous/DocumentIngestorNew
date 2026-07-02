@@ -9,6 +9,10 @@ import type { FileType } from './fileType';
 import type { SearchMethod } from './searchMethod';
 
 export interface SearchResultDoc {
+  indicatorId: string;
+  indicatorName: string;
+  query: string;
+  contextUsed: string[];
   title: string;
   source: string;
   domain: string;
